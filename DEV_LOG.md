@@ -390,3 +390,35 @@ The next major architectural milestone is replacing simple latest-result pile lo
   const scheduler = fsrs({
     enable_short_term: false,
   });
+
+
+  ## 4 October 2026
+
+### Memory-state migration and Results update
+
+- Replaced the legacy Review / Recall pile model with the current
+  Seeded / Depositing / Banked memory-state model.
+- Topic Summary now shows the current number of prompts that are:
+  - Seeded
+  - Depositing
+  - Banked
+- Prompts can be viewed within their current memory-state groups.
+- Results is now lesson-specific and shows:
+  - lesson score
+  - correct / incorrect / skipped totals
+  - current memory states of the prompts tested
+  - memory-state changes caused by the lesson
+  - individual answer review
+- Memory Changes is displayed before Your Answers.
+- Lesson results now capture memory state before and after each retrieval.
+- Fixed a persistence bug where Topic Summary was passing reduced prompt
+  objects into lessons without their stable IDs and FSRS cards.
+- Full prompt identity and FSRS data are now preserved through
+  Topic Summary → Lesson → persistence.
+- Existing FSRS cards, due dates and prompt IDs are preserved.
+- Correct answers continue to map to FSRS Good.
+- Incorrect and skipped answers continue to map to FSRS Again.
+- No Depositing → Banked threshold has been implemented; this remains OPEN.
+- Tested successfully in Expo with an existing French Vocabulary topic.
+- Confirmed that memory-state changes persist correctly after completing
+  a lesson and returning to Topic Summary.

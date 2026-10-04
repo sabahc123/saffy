@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Keyboard,
@@ -34,6 +34,8 @@ type LessonAnswer = {
   userAnswer: string;
   skipped: boolean;
   isCorrect: boolean;
+  memoryStateBefore?: MemoryState;
+  memoryStateAfter?: MemoryState;
 };
 
 const scheduler = fsrs({
@@ -44,19 +46,34 @@ export default function LessonScreen() {
   const { topicName, items } = useLocalSearchParams();
   const router = useRouter();
 
+  function buildLegacyPromptId(index: number, question: string, answer: string) {
+    const safeQuestion = question.trim().toLowerCase().replace(/\s+/g, '-');
+    const safeAnswer = answer.trim().toLowerCase().replace(/\s+/g, '-');
+
+    return `legacy-${index}-${safeQuestion || 'question'}-${safeAnswer || 'answer'}`;
+  }
+
   const originalPrompts: Prompt[] = items
     ? JSON.parse(items as string).map(
-        (prompt: Prompt) => ({
+        (prompt: Partial<Prompt>, index: number) => ({
           ...prompt,
+          id:
+            prompt.id ??
+            buildLegacyPromptId(
+              index,
+              prompt.question ?? '',
+              prompt.answer ?? ''
+            ),
+          acceptedAnswers: prompt.acceptedAnswers ?? [],
+          memoryState: prompt.memoryState ?? 'seeded',
           fsrsCard: restoreFsrsCard(prompt.fsrsCard),
         })
       )
     : [];
 
-  // Randomise the prompts once at the beginning of each lesson.
-  const shuffledPrompts = useMemo(() => {
+  const [shuffledPrompts] = useState<Prompt[]>(() => {
     return [...originalPrompts].sort(() => Math.random() - 0.5);
-  }, [items]);
+  });
 
   const [countdown, setCountdown] = useState(3);
   const [lessonStarted, setLessonStarted] = useState(false);
@@ -85,13 +102,12 @@ export default function LessonScreen() {
   // Run the 3-2-1 countdown, then automatically open the keyboard.
   useEffect(() => {
     if (countdown === 0) {
-      setLessonStarted(true);
-
-      setTimeout(() => {
+      const focusTimer = setTimeout(() => {
+        setLessonStarted(true);
         answerInputRef.current?.focus();
-      }, 300);
+      }, 0);
 
-      return;
+      return () => clearTimeout(focusTimer);
     }
 
     const timer = setTimeout(() => {
@@ -189,18 +205,27 @@ export default function LessonScreen() {
       JSON.parse(savedItems);
 
     const updatedPrompts = storedPrompts.map(
-      (storedPrompt) => {
-        if (storedPrompt.id !== prompt.id) {
+      (storedPrompt: Partial<Prompt>) => {
+        const samePrompt =
+          storedPrompt.id && prompt.id
+            ? storedPrompt.id === prompt.id
+            : storedPrompt.question === prompt.question &&
+              storedPrompt.answer === prompt.answer;
+
+        if (!samePrompt) {
           return storedPrompt;
         }
 
         return {
           ...storedPrompt,
+          id: storedPrompt.id ?? prompt.id,
           memoryState: getUpdatedMemoryState(
             storedPrompt.memoryState ?? 'seeded',
             isCorrect
           ),
-          fsrsCard: result.card,
+          fsrsCard: restoreFsrsCard(
+            result.card ?? storedPrompt.fsrsCard
+          ),
         };
       }
     );
@@ -231,10 +256,26 @@ export default function LessonScreen() {
 
   // Show feedback briefly before advancing to the next prompt.
   async function recordAnswer(answer: LessonAnswer) {
-    const updatedAnswers = [...lessonAnswers, answer];
+    const promptStateBefore =
+      currentPrompt?.memoryState ?? 'seeded';
+    const promptStateAfter =
+      currentPrompt
+        ? getUpdatedMemoryState(
+            promptStateBefore,
+            answer.isCorrect
+          )
+        : promptStateBefore;
+
+    const answerRecord: LessonAnswer = {
+      ...answer,
+      memoryStateBefore: promptStateBefore,
+      memoryStateAfter: promptStateAfter,
+    };
+
+    const updatedAnswers = [...lessonAnswers, answerRecord];
 
     setLessonAnswers(updatedAnswers);
-    setFeedback(answer);
+    setFeedback(answerRecord);
 
     Keyboard.dismiss();
 

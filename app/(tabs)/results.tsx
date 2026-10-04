@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
     Pressable,
     ScrollView,
@@ -9,6 +9,8 @@ import {
     View,
 } from 'react-native';
 
+type MemoryState = 'seeded' | 'depositing' | 'banked';
+
 type LessonAnswer = {
   question: string;
   correctAnswer: string;
@@ -16,33 +18,69 @@ type LessonAnswer = {
   userAnswer: string;
   skipped: boolean;
   isCorrect: boolean;
+  memoryStateBefore?: MemoryState;
+  memoryStateAfter?: MemoryState;
 };
+
+const memoryStateOrder: MemoryState[] = [
+  'seeded',
+  'depositing',
+  'banked',
+];
+
+function formatMemoryState(state?: MemoryState) {
+  if (!state) {
+    return 'Unknown';
+  }
+
+  return state.charAt(0).toUpperCase() + state.slice(1);
+}
 
 export default function ResultsScreen() {
   const { topicName, results } = useLocalSearchParams();
   const router = useRouter();
 
-  const lessonResults: LessonAnswer[] = results
-    ? JSON.parse(results as string)
-    : [];
+  const lessonResults = useMemo<LessonAnswer[]>(() => {
+    return results ? JSON.parse(results as string) : [];
+  }, [results]);
 
   const correctCount = lessonResults.filter(
     (result) => result.isCorrect
   ).length;
+  const incorrectCount = lessonResults.filter(
+    (result) => !result.isCorrect && !result.skipped
+  ).length;
+  const skippedCount = lessonResults.filter(
+    (result) => result.skipped
+  ).length;
 
-  const reviewPile = lessonResults.filter(
-    (result) => !result.isCorrect
-  );
+  const currentStateCounts = {
+    seeded: 0,
+    depositing: 0,
+    banked: 0,
+  } as Record<MemoryState, number>;
 
-  const recallPile = lessonResults.filter(
-    (result) => result.isCorrect
-  );
+  lessonResults.forEach((result) => {
+    const currentState =
+      result.memoryStateAfter ??
+      result.memoryStateBefore ??
+      'seeded';
+
+    currentStateCounts[currentState] += 1;
+  });
+
+  const changedMemoryPrompts = lessonResults.filter((result) => {
+    return (
+      result.memoryStateBefore !== undefined &&
+      result.memoryStateAfter !== undefined &&
+      result.memoryStateBefore !== result.memoryStateAfter
+    );
+  });
 
   const [answersOpen, setAnswersOpen] = useState(false);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [recallOpen, setRecallOpen] = useState(false);
+  const [stateOpen, setStateOpen] = useState(true);
+  const [memoryChangesOpen, setMemoryChangesOpen] = useState(false);
 
-  // Persist the latest learning state for this topic.
   useEffect(() => {
     async function saveLearningState() {
       if (!topicName) {
@@ -50,16 +88,6 @@ export default function ResultsScreen() {
       }
 
       const topicKey = String(topicName);
-
-      await AsyncStorage.setItem(
-        `topic-review-${topicKey}`,
-        JSON.stringify(reviewPile)
-      );
-
-      await AsyncStorage.setItem(
-        `topic-recall-${topicKey}`,
-        JSON.stringify(recallPile)
-      );
 
       await AsyncStorage.setItem(
         `topic-last-results-${topicKey}`,
@@ -73,7 +101,7 @@ export default function ResultsScreen() {
     }
 
     saveLearningState();
-  }, [topicName]);
+  }, [topicName, lessonResults]);
 
   return (
     <View style={styles.container}>
@@ -83,29 +111,31 @@ export default function ResultsScreen() {
         You’ve completed a memory lesson with Saffy!
       </Text>
 
-      <Text style={styles.topicName}>
-        {topicName}
-      </Text>
+      <Text style={styles.topicName}>{topicName}</Text>
 
       <View style={styles.scoreRow}>
         <Text style={styles.score}>
           {correctCount}/{lessonResults.length}
         </Text>
 
-        <Text style={styles.scoreLabel}>
-          correct
-        </Text>
+        <Text style={styles.scoreLabel}>correct</Text>
       </View>
 
       <View style={styles.summaryRow}>
         <Text style={styles.summaryText}>
-          {reviewPile.length} Review
+          {correctCount} correct
         </Text>
 
         <Text style={styles.summaryDivider}>•</Text>
 
         <Text style={styles.summaryText}>
-          {recallPile.length} Recall
+          {incorrectCount} incorrect
+        </Text>
+
+        <Text style={styles.summaryDivider}>•</Text>
+
+        <Text style={styles.summaryText}>
+          {skippedCount} skipped
         </Text>
       </View>
 
@@ -113,6 +143,87 @@ export default function ResultsScreen() {
         style={styles.scrollArea}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.section}>
+          <Pressable
+            style={styles.sectionHeader}
+            onPress={() => setStateOpen(!stateOpen)}
+          >
+            <View>
+              <Text style={styles.sectionTitle}>
+                Current memory states
+              </Text>
+
+              <Text style={styles.sectionCount}>
+                {lessonResults.length} prompts tested
+              </Text>
+            </View>
+
+            <Text style={styles.chevron}>
+              {stateOpen ? '⌃' : '⌄'}
+            </Text>
+          </Pressable>
+
+          {stateOpen && (
+            <View style={styles.sectionContent}>
+              {memoryStateOrder.map((state) => (
+                <View key={state} style={styles.stateRow}>
+                  <Text style={styles.stateLabel}>
+                    {formatMemoryState(state)}
+                  </Text>
+
+                  <Text style={styles.stateValue}>
+                    {currentStateCounts[state]}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Pressable
+            style={styles.sectionHeader}
+            onPress={() => setMemoryChangesOpen(!memoryChangesOpen)}
+          >
+            <View>
+              <Text style={styles.sectionTitle}>
+                Memory Changes
+              </Text>
+
+              <Text style={styles.sectionCount}>
+                {changedMemoryPrompts.length} prompts changed
+              </Text>
+            </View>
+
+            <Text style={styles.chevron}>
+              {memoryChangesOpen ? '⌃' : '⌄'}
+            </Text>
+          </Pressable>
+
+          {memoryChangesOpen && (
+            <View style={styles.sectionContent}>
+              {changedMemoryPrompts.length === 0 ? (
+                <Text style={styles.emptyPile}>
+                  No memory state changes in this lesson.
+                </Text>
+              ) : (
+                changedMemoryPrompts.map((result, index) => (
+                  <View key={index} style={styles.memoryChangeRow}>
+                    <Text style={styles.memoryChangeQuestion}>
+                      {result.question}
+                    </Text>
+
+                    <Text style={styles.memoryChangeText}>
+                      {formatMemoryState(result.memoryStateBefore)} →{' '}
+                      {formatMemoryState(result.memoryStateAfter)}
+                    </Text>
+                  </View>
+                ))
+              )}
+            </View>
+          )}
+        </View>
+
         <View style={styles.section}>
           <Pressable
             style={styles.sectionHeader}
@@ -187,90 +298,6 @@ export default function ResultsScreen() {
                   </View>
                 </View>
               ))}
-            </View>
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <Pressable
-            style={styles.sectionHeader}
-            onPress={() => setReviewOpen(!reviewOpen)}
-          >
-            <View>
-              <Text style={styles.sectionTitle}>
-                Review
-              </Text>
-
-              <Text style={styles.sectionCount}>
-                {reviewPile.length} prompts
-              </Text>
-            </View>
-
-            <Text style={styles.chevron}>
-              {reviewOpen ? '⌃' : '⌄'}
-            </Text>
-          </Pressable>
-
-          {reviewOpen && (
-            <View style={styles.sectionContent}>
-              {reviewPile.length === 0 ? (
-                <Text style={styles.emptyPile}>
-                  Nothing to review
-                </Text>
-              ) : (
-                reviewPile.map((result, index) => (
-                  <View
-                    key={`${result.question}-${index}`}
-                    style={styles.pileRow}
-                  >
-                    <Text style={styles.pileItem}>
-                      {result.question}
-                    </Text>
-                  </View>
-                ))
-              )}
-            </View>
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <Pressable
-            style={styles.sectionHeader}
-            onPress={() => setRecallOpen(!recallOpen)}
-          >
-            <View>
-              <Text style={styles.sectionTitle}>
-                Recall
-              </Text>
-
-              <Text style={styles.sectionCount}>
-                {recallPile.length} prompts
-              </Text>
-            </View>
-
-            <Text style={styles.chevron}>
-              {recallOpen ? '⌃' : '⌄'}
-            </Text>
-          </Pressable>
-
-          {recallOpen && (
-            <View style={styles.sectionContent}>
-              {recallPile.length === 0 ? (
-                <Text style={styles.emptyPile}>
-                  Nothing here yet
-                </Text>
-              ) : (
-                recallPile.map((result, index) => (
-                  <View
-                    key={`${result.question}-${index}`}
-                    style={styles.pileRow}
-                  >
-                    <Text style={styles.pileItem}>
-                      {result.question}
-                    </Text>
-                  </View>
-                ))
-              )}
             </View>
           )}
         </View>
@@ -389,6 +416,25 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
   },
 
+  stateRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+  },
+
+  stateLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  stateValue: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
   tableHeader: {
     flexDirection: 'row',
     borderBottomWidth: 1,
@@ -440,14 +486,21 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  pileRow: {
-    paddingVertical: 9,
+  memoryChangeRow: {
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#EEEEEE',
   },
 
-  pileItem: {
+  memoryChangeQuestion: {
     fontSize: 15,
+    fontWeight: '600',
+  },
+
+  memoryChangeText: {
+    fontSize: 12,
+    color: '#666666',
+    marginTop: 6,
   },
 
   emptyPile: {

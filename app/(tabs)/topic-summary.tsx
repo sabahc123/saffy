@@ -2,55 +2,96 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from 'react-native';
+import { Card, createEmptyCard } from 'ts-fsrs';
+
+type MemoryState = 'seeded' | 'depositing' | 'banked';
 
 type Prompt = {
+  id?: string;
   question: string;
   answer: string;
   acceptedAnswers?: string[];
+  memoryState?: MemoryState;
+  fsrsCard?: Card;
 };
 
-type LessonResult = {
-  question: string;
-  correctAnswer: string;
-  acceptedAnswers?: string[];
-  userAnswer: string;
-  skipped: boolean;
-  isCorrect: boolean;
-};
+const memoryStateOrder: MemoryState[] = [
+  'seeded',
+  'depositing',
+  'banked',
+];
 
-type PileType = 'review' | 'recall';
+function restoreFsrsCard(card?: Partial<Card>): Card {
+  if (!card) {
+    return createEmptyCard();
+  }
+
+  return {
+    ...createEmptyCard(),
+    ...card,
+    due: card.due ? new Date(card.due) : new Date(),
+    last_review: card.last_review
+      ? new Date(card.last_review)
+      : undefined,
+  };
+}
+
+function buildLegacyPromptId(index: number, question: string, answer: string) {
+  const safeQuestion = question.trim().toLowerCase().replace(/\s+/g, '-');
+  const safeAnswer = answer.trim().toLowerCase().replace(/\s+/g, '-');
+
+  return `legacy-${index}-${safeQuestion || 'question'}-${safeAnswer || 'answer'}`;
+}
+
+function normalisePrompt(prompt: Partial<Prompt>, index: number): Prompt {
+  return {
+    ...prompt,
+    id:
+      prompt.id ??
+      buildLegacyPromptId(index, prompt.question ?? '', prompt.answer ?? ''),
+    acceptedAnswers: prompt.acceptedAnswers ?? [],
+    memoryState: prompt.memoryState ?? 'seeded',
+    fsrsCard: restoreFsrsCard(prompt.fsrsCard),
+  };
+}
+
+function formatMemoryState(state?: MemoryState) {
+  if (!state) {
+    return 'Seeded';
+  }
+
+  return state.charAt(0).toUpperCase() + state.slice(1);
+}
 
 export default function TopicSummaryScreen() {
   const { topicName, items } = useLocalSearchParams();
   const router = useRouter();
 
-  const parsedPrompts: Prompt[] = items
+  const parsedPrompts: Partial<Prompt>[] = items
     ? JSON.parse(items as string)
     : [];
 
-  const initialPrompts: Prompt[] = parsedPrompts.map((prompt) => ({
-    ...prompt,
-    acceptedAnswers: prompt.acceptedAnswers ?? [],
-  }));
+  const initialPrompts: Prompt[] = parsedPrompts.map((prompt, index) =>
+    normalisePrompt(prompt, index)
+  );
 
   const [prompts, setPrompts] = useState<Prompt[]>(initialPrompts);
   const [isEditing, setIsEditing] = useState(false);
   const [promptsOpen, setPromptsOpen] = useState(false);
-
-  const [reviewPile, setReviewPile] = useState<LessonResult[]>([]);
-  const [recallPile, setRecallPile] = useState<LessonResult[]>([]);
   const [lastCompletedAt, setLastCompletedAt] = useState<string | null>(null);
   const [hasCompletedLesson, setHasCompletedLesson] = useState(false);
-
-  const [selectedPile, setSelectedPile] = useState<PileType | null>(null);
+  const [statePanels, setStatePanels] = useState<Record<MemoryState, boolean>>({
+    seeded: false,
+    depositing: false,
+    banked: false,
+  });
 
   const [acceptedAnswersText, setAcceptedAnswersText] = useState<string[]>(
     initialPrompts.map((prompt) =>
@@ -58,7 +99,6 @@ export default function TopicSummaryScreen() {
     )
   );
 
-  // Load the learner's latest saved lesson state.
   useEffect(() => {
     async function loadLearningState() {
       if (!topicName) {
@@ -66,38 +106,12 @@ export default function TopicSummaryScreen() {
       }
 
       const topicKey = String(topicName);
-
-      const savedResults = await AsyncStorage.getItem(
-        `topic-last-results-${topicKey}`
-      );
-
-      if (!savedResults) {
-        setHasCompletedLesson(false);
-        return;
-      }
-
-      const savedReview = await AsyncStorage.getItem(
-        `topic-review-${topicKey}`
-      );
-
-      const savedRecall = await AsyncStorage.getItem(
-        `topic-recall-${topicKey}`
-      );
-
       const savedCompletedAt = await AsyncStorage.getItem(
         `topic-last-completed-${topicKey}`
       );
 
-      setReviewPile(
-        savedReview ? JSON.parse(savedReview) : []
-      );
-
-      setRecallPile(
-        savedRecall ? JSON.parse(savedRecall) : []
-      );
-
       setLastCompletedAt(savedCompletedAt);
-      setHasCompletedLesson(true);
+      setHasCompletedLesson(Boolean(savedCompletedAt));
     }
 
     loadLearningState();
@@ -175,6 +189,7 @@ export default function TopicSummaryScreen() {
         .split(',')
         .map((answer) => answer.trim())
         .filter(Boolean),
+      memoryState: prompt.memoryState ?? 'seeded',
     }));
 
     setPrompts(updatedPrompts);
@@ -187,47 +202,26 @@ export default function TopicSummaryScreen() {
     setIsEditing(false);
   }
 
-  function convertPileToPrompts(pile: LessonResult[]): Prompt[] {
-    return pile.map((result) => ({
-      question: result.question,
-      answer: result.correctAnswer,
-      acceptedAnswers: result.acceptedAnswers ?? [],
+  const stateCounts = memoryStateOrder.reduce(
+    (counts, state) => {
+      counts[state] = prompts.filter(
+        (prompt) => (prompt.memoryState ?? 'seeded') === state
+      ).length;
+      return counts;
+    },
+    {
+      seeded: 0,
+      depositing: 0,
+      banked: 0,
+    } as Record<MemoryState, number>
+  );
+
+  function toggleStatePanel(state: MemoryState) {
+    setStatePanels((current) => ({
+      ...current,
+      [state]: !current[state],
     }));
   }
-
-  function startPileLesson(pileType: PileType) {
-    const selectedResults =
-      pileType === 'review'
-        ? reviewPile
-        : recallPile;
-
-    const lessonPrompts =
-      convertPileToPrompts(selectedResults);
-
-    if (lessonPrompts.length === 0) {
-      return;
-    }
-
-    setSelectedPile(null);
-
-    router.push({
-      pathname: '/lesson',
-      params: {
-        topicName,
-        items: JSON.stringify(lessonPrompts),
-      },
-    });
-  }
-
-  const modalPile =
-    selectedPile === 'review'
-      ? reviewPile
-      : recallPile;
-
-  const modalTitle =
-    selectedPile === 'review'
-      ? 'Review pile'
-      : 'Recall pile';
 
   return (
     <View style={styles.container}>
@@ -240,55 +234,76 @@ export default function TopicSummaryScreen() {
 
         <Text style={styles.topicName}>{topicName}</Text>
 
-        <Text style={styles.count}>
-          {prompts.length} prompts
-        </Text>
+        <Text style={styles.count}>{prompts.length} prompts</Text>
 
         {hasCompletedLesson && (
-          <>
-            <Text style={styles.lastLesson}>
-              Last lesson: {formatLessonTime(lastCompletedAt)}
-            </Text>
-
-            <View style={styles.learningSummary}>
-              <Pressable
-                style={styles.pileCard}
-                onPress={() => setSelectedPile('review')}
-              >
-                <Text style={styles.pileNumber}>
-                  {reviewPile.length}
-                </Text>
-
-                <Text style={styles.pileLabel}>
-                  Review
-                </Text>
-
-                <Text style={styles.pileHint}>
-                  Tap to preview
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.pileCard}
-                onPress={() => setSelectedPile('recall')}
-              >
-                <Text style={styles.pileNumber}>
-                  {recallPile.length}
-                </Text>
-
-                <Text style={styles.pileLabel}>
-                  Recall
-                </Text>
-
-                <Text style={styles.pileHint}>
-                  Tap to preview
-                </Text>
-              </Pressable>
-            </View>
-          </>
+          <Text style={styles.lastLesson}>
+            Last lesson: {formatLessonTime(lastCompletedAt)}
+          </Text>
         )}
 
+        <View style={styles.stateSummary}>
+          {memoryStateOrder.map((state) => (
+            <View key={state} style={styles.stateCard}>
+              <Text style={styles.stateNumber}>{stateCounts[state]}</Text>
+              <Text style={styles.stateLabel}>
+                {formatMemoryState(state)}
+              </Text>
+            </View>
+          ))}
+        </View>
+
         <View style={styles.promptsSection}>
+          {memoryStateOrder.map((state) => {
+            const statePrompts = prompts.filter(
+              (prompt) => (prompt.memoryState ?? 'seeded') === state
+            );
+
+            return (
+              <View key={state} style={styles.stateSection}>
+                <Pressable
+                  style={styles.promptsHeader}
+                  onPress={() => toggleStatePanel(state)}
+                >
+                  <View>
+                    <Text style={styles.promptsTitle}>
+                      {formatMemoryState(state)}
+                    </Text>
+
+                    <Text style={styles.promptsCount}>
+                      {statePrompts.length} prompts
+                    </Text>
+                  </View>
+
+                  <Text style={styles.chevron}>
+                    {statePanels[state] ? '⌃' : '⌄'}
+                  </Text>
+                </Pressable>
+
+                {statePanels[state] && (
+                  <View style={styles.promptListContainer}>
+                    {statePrompts.length === 0 ? (
+                      <Text style={styles.emptyState}>
+                        No prompts in this state.
+                      </Text>
+                    ) : (
+                      statePrompts.map((prompt, index) => (
+                        <View key={`${state}-${index}`} style={styles.statePromptRow}>
+                          <Text style={styles.promptRowText}>
+                            {index + 1}. {prompt.question}
+                          </Text>
+                          <Text style={styles.promptAnswerText}>
+                            {prompt.answer}
+                          </Text>
+                        </View>
+                      ))
+                    )}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+
           <Pressable
             style={styles.promptsHeader}
             onPress={() => {
@@ -298,10 +313,7 @@ export default function TopicSummaryScreen() {
             }}
           >
             <View>
-              <Text style={styles.promptsTitle}>
-                Prompts
-              </Text>
-
+              <Text style={styles.promptsTitle}>All prompts</Text>
               <Text style={styles.promptsCount}>
                 {prompts.length} prompts
               </Text>
@@ -335,10 +347,7 @@ export default function TopicSummaryScreen() {
               </View>
 
               {prompts.map((prompt, index) => (
-                <View
-                  key={index}
-                  style={styles.tableRow}
-                >
+                <View key={index} style={styles.tableRow}>
                   {isEditing ? (
                     <>
                       <View style={styles.questionColumn}>
@@ -346,11 +355,7 @@ export default function TopicSummaryScreen() {
                           style={styles.inputCell}
                           value={prompt.question}
                           onChangeText={(value) =>
-                            updatePrompt(
-                              index,
-                              'question',
-                              value
-                            )
+                            updatePrompt(index, 'question', value)
                           }
                           autoCorrect={false}
                           autoCapitalize="none"
@@ -362,11 +367,7 @@ export default function TopicSummaryScreen() {
                           style={styles.inputCell}
                           value={prompt.answer}
                           onChangeText={(value) =>
-                            updatePrompt(
-                              index,
-                              'answer',
-                              value
-                            )
+                            updatePrompt(index, 'answer', value)
                           }
                           autoCorrect={false}
                           autoCapitalize="none"
@@ -377,14 +378,9 @@ export default function TopicSummaryScreen() {
                             styles.inputCell,
                             styles.acceptedAnswersInput,
                           ]}
-                          value={
-                            acceptedAnswersText[index] ?? ''
-                          }
+                          value={acceptedAnswersText[index] ?? ''}
                           onChangeText={(value) =>
-                            updateAcceptedAnswersText(
-                              index,
-                              value
-                            )
+                            updateAcceptedAnswersText(index, value)
                           }
                           placeholder="Also accept..."
                           autoCorrect={false}
@@ -404,15 +400,12 @@ export default function TopicSummaryScreen() {
                       </Text>
 
                       <View style={styles.answerColumn}>
-                        <Text style={styles.cell}>
-                          {prompt.answer}
-                        </Text>
+                        <Text style={styles.cell}>{prompt.answer}</Text>
 
                         {prompt.acceptedAnswers &&
                           prompt.acceptedAnswers.length > 0 && (
                             <Text style={styles.acceptedAnswers}>
-                              Also accept:{' '}
-                              {prompt.acceptedAnswers.join(', ')}
+                              Also accept: {prompt.acceptedAnswers.join(', ')}
                             </Text>
                           )}
                       </View>
@@ -425,11 +418,7 @@ export default function TopicSummaryScreen() {
 
           <Pressable
             style={styles.editButton}
-            onPress={
-              isEditing
-                ? saveChanges
-                : startEditing
-            }
+            onPress={isEditing ? saveChanges : startEditing}
           >
             <Text style={styles.editButtonText}>
               {isEditing ? 'Save Changes' : 'Edit'}
@@ -438,10 +427,7 @@ export default function TopicSummaryScreen() {
         </View>
 
         <Pressable
-          style={[
-            styles.startButton,
-            isEditing && styles.startButtonDisabled,
-          ]}
+          style={[styles.startButton, isEditing && styles.startButtonDisabled]}
           disabled={isEditing}
           onPress={() =>
             router.push({
@@ -453,80 +439,11 @@ export default function TopicSummaryScreen() {
             })
           }
         >
-          <Text style={styles.startButtonText}>
-            Start Full Lesson
-          </Text>
+          <Text style={styles.startButtonText}>Start Full Lesson</Text>
         </Pressable>
 
         <View style={styles.bottomSpacing} />
       </ScrollView>
-
-      <Modal
-        visible={selectedPile !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedPile(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {modalTitle}
-            </Text>
-
-            {lastCompletedAt && (
-              <Text style={styles.modalTimestamp}>
-                From your lesson {formatLessonTime(lastCompletedAt)}
-              </Text>
-            )}
-
-            <ScrollView style={styles.modalList}>
-              {modalPile.length === 0 ? (
-                <Text style={styles.emptyPile}>
-                  No prompts in this pile.
-                </Text>
-              ) : (
-                modalPile.map((result, index) => (
-                  <View
-                    key={`${result.question}-${index}`}
-                    style={styles.modalPromptRow}
-                  >
-                    <Text style={styles.modalPrompt}>
-                      {index + 1}. {result.question}
-                    </Text>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-
-            <Pressable
-              style={[
-                styles.modalStartButton,
-                modalPile.length === 0 &&
-                  styles.modalStartButtonDisabled,
-              ]}
-              disabled={modalPile.length === 0}
-              onPress={() => {
-                if (selectedPile) {
-                  startPileLesson(selectedPile);
-                }
-              }}
-            >
-              <Text style={styles.modalStartButtonText}>
-                Start {selectedPile === 'review' ? 'Review' : 'Recall'} Lesson
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.modalCloseButton}
-              onPress={() => setSelectedPile(null)}
-            >
-              <Text style={styles.modalCloseText}>
-                Close
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -599,9 +516,40 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
+  stateSummary: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 18,
+  },
+
+  stateCard: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#E5E5E5',
+    borderRadius: 10,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+
+  stateNumber: {
+    fontSize: 24,
+    fontWeight: '600',
+  },
+
+  stateLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+
   promptsSection: {
     borderTopWidth: 1,
     borderTopColor: '#E5E5E5',
+  },
+
+  stateSection: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E5E5',
   },
 
   promptsHeader: {
@@ -629,6 +577,30 @@ const styles = StyleSheet.create({
 
   promptListContainer: {
     paddingBottom: 8,
+    paddingTop: 8,
+  },
+
+  statePromptRow: {
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+  },
+
+  promptRowText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  promptAnswerText: {
+    fontSize: 14,
+    color: '#666666',
+    marginTop: 4,
+  },
+
+  emptyState: {
+    fontSize: 14,
+    color: '#999999',
+    paddingVertical: 8,
   },
 
   tableHeader: {

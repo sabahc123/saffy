@@ -7,7 +7,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { getDueMemories } from '../../utils/memory-scheduling';
 
 type SavedTopic =
   | string
@@ -19,26 +18,10 @@ type SavedTopic =
       }[];
     };
 
-type HomeMemory = {
-  id: string;
-  question: string;
-  answer: string;
-  acceptedAnswers?: string[];
-  fsrsCard: {
-    due: Date | string;
-    [key: string]: unknown;
-  };
-  sourceTopicName: string;
-  [key: string]: unknown;
-};
-
 export default function HomeScreen() {
   const router = useRouter();
 
   const [topics, setTopics] = useState<SavedTopic[]>([]);
-  const [dueMemories, setDueMemories] = useState<HomeMemory[]>([]);
-
-  const dueCount = dueMemories.length;
 
   useFocusEffect(
     useCallback(() => {
@@ -48,7 +31,6 @@ export default function HomeScreen() {
 
         if (!savedTopics) {
           setTopics([]);
-          setDueMemories([]);
           return;
         }
 
@@ -57,36 +39,6 @@ export default function HomeScreen() {
 
         setTopics(parsedTopics);
 
-        const topicMemories = await Promise.all(
-          parsedTopics.map(async (topic) => {
-            const topicName =
-              typeof topic === 'string'
-                ? topic
-                : topic.name;
-
-            const savedItems =
-              await AsyncStorage.getItem(
-                `topic-items-${topicName}`
-              );
-
-            const memories = savedItems
-              ? JSON.parse(savedItems)
-              : [];
-
-            return memories.map((memory: HomeMemory) => ({
-              ...memory,
-              sourceTopicName: topicName,
-            }));
-          })
-        );
-
-        const allMemories =
-          topicMemories.flat() as HomeMemory[];
-
-        const memoriesDue =
-          getDueMemories(allMemories);
-
-        setDueMemories(memoriesDue);
       }
 
       loadTopics();
