@@ -422,3 +422,29 @@ The next major architectural milestone is replacing simple latest-result pile lo
 - Tested successfully in Expo with an existing French Vocabulary topic.
 - Confirmed that memory-state changes persist correctly after completing
   a lesson and returning to Topic Summary.
+
+
+## 22 October 2026 — Decision 066 UI simplification and lesson restart fix
+
+### Completed
+
+- Removed learner-facing Seeded / Depositing / Banked state presentation from
+  Topic Summary and Results in line with Decision 066.
+- Kept the lesson score, answer breakdown and answer review intact while
+  removing the legacy memory-state summaries and memory-change rollups from the
+  learner-facing interface.
+- Fixed the lesson restart bug by starting each lesson with a fresh
+  `lessonSessionId`, which forces a clean remount of the lesson screen before a
+  new lesson begins.
+- Verified the reset behaviour: a restarted lesson now begins at question 1 with
+  an empty answer field and no visible previous feedback or correction state.
+- Confirmed this preserves the underlying topic data, prompt IDs, FSRS cards,
+  due dates, review history, and the existing Good / Again mapping without
+  altering scheduling behaviour.
+
+### Scope
+
+- Product-spec alignment for the current MVP: learners see lesson performance and
+  upcoming review guidance rather than a visible memory-state ladder.
+- Lesson restart fix is intentionally limited to lesson-local UI state; no
+  learning data, scheduler logic or memory history is reset.

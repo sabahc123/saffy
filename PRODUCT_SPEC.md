@@ -65,37 +65,20 @@ Each prompt is treated as an individual memory and develops its own learning
 history and schedule.
 
 
-## Seeded 🌱
+## Learner-facing progress
 
-Knowledge that has entered Saffy's learning cycle but has not yet been
-successfully recalled.
+The MVP does not expose Seeded, Depositing or Banked as learner-facing memory
+states.
 
-All new prompts begin as Seeded.
+Instead, Saffy communicates progress through:
 
-A correct retrieval moves the prompt to Depositing.
+- lesson score
+- correct / incorrect / skipped answer breakdown
+- successful retrievals
+- upcoming reviews and due material
 
-
-## Depositing
-
-Knowledge that has been successfully recalled at least once, but which Saffy
-is still testing over time to establish whether it will stick.
-
-A prompt can remain Depositing while Saffy tests it at increasingly meaningful
-intervals.
-
-Depositing does not mean mastered.
-
-
-## Banked
-
-Knowledge for which Saffy has strong evidence of durable retention.
-
-Banked replaces the earlier concept of "Mastered" as Saffy's user-facing
-memory state.
-
-Banked does not mean permanently learned.
-
-Banked memories should still be tested when Saffy determines they are due.
+FSRS remains responsible for scheduling and due-date calculation internally.
+Learners do not need to understand or manage FSRS directly.
 
 
 ## Due
@@ -113,14 +96,13 @@ right now.
 Retrievability is NOT a percentage of how well something has been learned.
 
 
-## Stability
+## Internal memory strength signals
 
-A measure of how durable a memory has become over time.
+FSRS may model internal signals such as stability, difficulty and
+retrievability as part of its scheduling process.
 
-Stability is currently the main candidate for determining when a Depositing
-memory becomes Banked.
-
-The exact Banked threshold is still being researched.
+These are implementation-level concepts used by the scheduling engine and are
+not a learner-facing product model in the MVP.
 
 
 ## Difficulty
@@ -135,94 +117,24 @@ Different prompts can therefore develop different learning schedules.
 
 # 4. Memory Lifecycle
 
-The user-facing memory lifecycle is:
+The MVP intentionally does not expose a learner-facing memory lifecycle
+consisting of Seeded, Depositing and Banked.
 
-**Seeded → Depositing → Banked**
+Instead, Saffy should communicate progress as the learner experiences it:
 
-Memories can move both forwards and backwards as Saffy gathers new evidence
-about the learner's ability to recall them.
+- lesson score
+- correct vs incorrect vs skipped answers
+- successful retrievals
+- upcoming reviews
 
-Saffy uses FSRS underneath these simple user-facing states to track and
-schedule each individual memory.
+FSRS remains responsible for the underlying scheduling logic and due-date
+calculation for each individual memory.
 
+The learner does not need to understand or manage internal memory states in
+order to use Saffy effectively.
 
-## New prompts
-
-All newly created prompts begin as Seeded.
-
-Writing or creating a prompt may itself contribute to learning, but Saffy
-does not treat creation alone as evidence of successful recall.
-
-
-## Seeded memories
-
-Seeded + correct → Depositing
-
-Seeded + incorrect → Seeded
-
-Seeded + skipped → Seeded
-
-One successful retrieval is enough to enter Depositing because Depositing
-does not claim that the memory is established.
-
-It means Saffy now has evidence that the learner can retrieve it.
-
-
-## Depositing memories
-
-Depositing + correct → Depositing
-
-Depositing + incorrect → Seeded
-
-Depositing + skipped → Seeded
-
-Saffy continues testing Depositing memories at appropriate intervals.
-
-There is no arbitrary rule such as:
-
-- Correct four times
-- Reach 80%
-- Practise for seven days
-
-The timing and outcome of retrievals matter.
-
-FSRS should determine how the memory develops based on its individual
-Difficulty, Stability and Retrievability.
-
-
-## Depositing → Banked
-
-**OPEN**
-
-We have not yet determined the evidence required for a memory to become
-Banked.
-
-Current hypothesis:
-
-The transition should primarily reflect sufficient memory Stability rather
-than a fixed number of correct answers or a Retrievability percentage.
-
-This must be researched before implementation.
-
-`BANKED_THRESHOLD = UNDECIDED`
-
-
-## Banked memories
-
-Banked + correct → Banked
-
-Banked + incorrect → Depositing
-
-Banked + skipped → Depositing
-
-Banked does not mean permanent.
-
-If a Banked memory is later forgotten, Saffy responds to the new evidence
-without erasing its previous learning history.
-
-Moving backwards between memory states never resets the memory's historical
-learning data.
-
+A memory's learning history remains important, even when the learner is not
+shown a literal state label.
 
 ---
 
@@ -262,8 +174,9 @@ minutes later simply to produce an immediate correct response.
 Incorrect or skipped memories are not automatically repeated within the same
 lesson.
 
-Saffy records the failed retrieval, updates the memory's state and learning
-history, and allows FSRS to determine when the memory should next be tested.
+Saffy records the failed retrieval, updates the memory's FSRS scheduling data
+and learning history, and allows FSRS to determine when the memory should next
+be tested.
 
 The learner does not need to immediately answer an incorrect memory correctly
 in order to complete a lesson.
@@ -274,7 +187,9 @@ The Results screen represents the lesson that has just been completed.
 
 It is not a cumulative learning dashboard and should refresh after each lesson.
 
-The Results screen should show four things:
+The Results screen should show the learner's lesson performance and how that
+performance affects future retrieval practice, without exposing a learner-facing
+mastery state system.
 
 ### Lesson score
 
@@ -304,47 +219,28 @@ Where relevant, Saffy should show:
 - The learner's answer
 - The correct answer
 
-This section describes what happened during the lesson. It should not be used
-as the learner's underlying memory state.
+This section describes what happened during the lesson. It is a direct record
+of retrieval performance and should not imply a separate learner-facing memory
+state system.
 
 
-### Memory changes
+### Successful retrievals and upcoming reviews
 
-Saffy should show when a prompt's user-facing memory state changed as a result
-of the lesson.
+Saffy should help the learner understand how the lesson affected future
+practice without inventing a visible mastery ladder.
 
-Examples:
+Examples of useful signals include:
 
-Seeded → Depositing
+- which prompts were successfully recalled
+- which prompts were missed or skipped
+- which memories are due for review soon
+- when memories are next scheduled for review based on the learner's actual
+  retrieval performance
 
-Depositing → Seeded
+This is distinct from a user-facing memory stage model.
 
-Banked → Depositing
-
-This helps the learner understand how retrieval performance affects Saffy's
-assessment of their memory over time.
-
-A prompt does not need to change user-facing memory state for the retrieval
-to have affected its underlying FSRS data or future schedule.
-
-Saffy does not need to expose technical FSRS values such as Stability,
+Saffy does not need to expose internal FSRS values such as Stability,
 Difficulty or Retrievability on the Results screen in the MVP.
-
-
-### Current memory state
-
-The learner should be able to see the current memory state of the prompts
-tested in that lesson:
-
-- Seeded
-- Depositing
-- Banked
-
-This is distinct from whether the learner answered the prompt correctly or
-incorrectly in the lesson.
-
-For example, a Depositing memory may be recalled correctly and remain
-Depositing while its underlying FSRS history and future schedule are updated.
 
 
 ### Results are lesson-specific
@@ -354,8 +250,8 @@ The Results screen changes after every lesson.
 It describes:
 
 1. What happened in this lesson
-2. What changed because of this lesson
-3. Where the tested memories sit now
+2. What was successfully retrieved
+3. What Saffy is scheduling for future reviews
 
 Longer-term or cumulative learning analytics may be surfaced elsewhere in
 Saffy in future.
@@ -401,6 +297,10 @@ practice.
 A lesson contains memories from one topic only.
 
 Saffy must not mix prompts from different topics within the same lesson.
+
+The lesson experience should focus on what the learner successfully recalled,
+what they missed, and what is due next, rather than on a visible learner-facing
+memory state model.
 
 This applies even when memories from several different topics are due at the
 same time.
@@ -468,7 +368,9 @@ material rather than only following Saffy's recommended lesson.
 
 A full lesson may test all prompts in the selected topic.
 
-This is separate from Saffy's recommended due-memory lesson.
+This is separate from Saffy's recommended due-memory lesson and should focus on
+retrieval performance, successful recall and upcoming review timing rather than
+exposing a separate user-facing state model.
 
 
 ## Lesson order
@@ -518,7 +420,7 @@ Users should be able to:
 
 - Follow Saffy's recommended learning
 - Choose an individual topic
-- View Seeded, Depositing and Banked prompts
+- Review recent lesson performance and upcoming reviews
 - Start a full lesson
 - Practise material before it is due
 - Choose the size of a recommended lesson
@@ -540,7 +442,9 @@ The current MVP uses manual prompt creation.
 A topic requires a minimum of 10 prompts before the learner can proceed with
 the normal learning flow.
 
-Each new prompt begins as Seeded.
+New prompts enter the learning system and are scheduled by FSRS according to
+retrieval performance. The MVP does not expose a separate learner-facing seed
+state.
 
 Users may provide alternative accepted answers for individual prompts.
 
@@ -578,7 +482,9 @@ AI-generated memory cues should not replace retrieval practice.
 # 11. Visual Representation of Memory Progress
 
 Saffy may use a numerical or visual indicator to help learners understand
-the relative strength of individual memories.
+relative memory strength or upcoming review timing.
+
+This is not an MVP requirement and remains a future, undecided feature.
 
 The indicator should reflect a memory's learning history and underlying
 memory evidence rather than simply the percentage of questions answered
@@ -588,8 +494,9 @@ The methodology for calculating this indicator is:
 
 **OPEN**
 
-Although "Seeded" is used as a memory state, Saffy should avoid literal
-plant-growing or watering mechanics.
+The MVP should avoid a literal seed/deposit/bank visual language and instead
+use progress signals that describe actual learning outcomes, such as lesson
+score, successful retrievals and review timing.
 
 The visual representation of memory progress should have its own distinct
 identity.

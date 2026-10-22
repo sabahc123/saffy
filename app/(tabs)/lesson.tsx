@@ -43,7 +43,29 @@ const scheduler = fsrs({
 });
 
 export default function LessonScreen() {
-  const { topicName, items } = useLocalSearchParams();
+  const { topicName, items, lessonSessionId } = useLocalSearchParams();
+
+  const routeKey =
+    typeof lessonSessionId === 'string' && lessonSessionId
+      ? lessonSessionId
+      : 'lesson-session';
+
+  return (
+    <LessonSession
+      key={routeKey}
+      topicName={typeof topicName === 'string' ? topicName : undefined}
+      items={typeof items === 'string' ? items : undefined}
+    />
+  );
+}
+
+function LessonSession({
+  topicName,
+  items,
+}: {
+  topicName?: string;
+  items?: string;
+}) {
   const router = useRouter();
 
   function buildLegacyPromptId(index: number, question: string, answer: string) {
@@ -54,7 +76,7 @@ export default function LessonScreen() {
   }
 
   const originalPrompts: Prompt[] = items
-    ? JSON.parse(items as string).map(
+    ? JSON.parse(items).map(
         (prompt: Partial<Prompt>, index: number) => ({
           ...prompt,
           id:

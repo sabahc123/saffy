@@ -9,8 +9,6 @@ import {
     View,
 } from 'react-native';
 
-type MemoryState = 'seeded' | 'depositing' | 'banked';
-
 type LessonAnswer = {
   question: string;
   correctAnswer: string;
@@ -18,23 +16,9 @@ type LessonAnswer = {
   userAnswer: string;
   skipped: boolean;
   isCorrect: boolean;
-  memoryStateBefore?: MemoryState;
-  memoryStateAfter?: MemoryState;
+  memoryStateBefore?: string;
+  memoryStateAfter?: string;
 };
-
-const memoryStateOrder: MemoryState[] = [
-  'seeded',
-  'depositing',
-  'banked',
-];
-
-function formatMemoryState(state?: MemoryState) {
-  if (!state) {
-    return 'Unknown';
-  }
-
-  return state.charAt(0).toUpperCase() + state.slice(1);
-}
 
 export default function ResultsScreen() {
   const { topicName, results } = useLocalSearchParams();
@@ -54,32 +38,7 @@ export default function ResultsScreen() {
     (result) => result.skipped
   ).length;
 
-  const currentStateCounts = {
-    seeded: 0,
-    depositing: 0,
-    banked: 0,
-  } as Record<MemoryState, number>;
-
-  lessonResults.forEach((result) => {
-    const currentState =
-      result.memoryStateAfter ??
-      result.memoryStateBefore ??
-      'seeded';
-
-    currentStateCounts[currentState] += 1;
-  });
-
-  const changedMemoryPrompts = lessonResults.filter((result) => {
-    return (
-      result.memoryStateBefore !== undefined &&
-      result.memoryStateAfter !== undefined &&
-      result.memoryStateBefore !== result.memoryStateAfter
-    );
-  });
-
   const [answersOpen, setAnswersOpen] = useState(false);
-  const [stateOpen, setStateOpen] = useState(true);
-  const [memoryChangesOpen, setMemoryChangesOpen] = useState(false);
 
   useEffect(() => {
     async function saveLearningState() {
@@ -143,87 +102,6 @@ export default function ResultsScreen() {
         style={styles.scrollArea}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.section}>
-          <Pressable
-            style={styles.sectionHeader}
-            onPress={() => setStateOpen(!stateOpen)}
-          >
-            <View>
-              <Text style={styles.sectionTitle}>
-                Current memory states
-              </Text>
-
-              <Text style={styles.sectionCount}>
-                {lessonResults.length} prompts tested
-              </Text>
-            </View>
-
-            <Text style={styles.chevron}>
-              {stateOpen ? '⌃' : '⌄'}
-            </Text>
-          </Pressable>
-
-          {stateOpen && (
-            <View style={styles.sectionContent}>
-              {memoryStateOrder.map((state) => (
-                <View key={state} style={styles.stateRow}>
-                  <Text style={styles.stateLabel}>
-                    {formatMemoryState(state)}
-                  </Text>
-
-                  <Text style={styles.stateValue}>
-                    {currentStateCounts[state]}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <Pressable
-            style={styles.sectionHeader}
-            onPress={() => setMemoryChangesOpen(!memoryChangesOpen)}
-          >
-            <View>
-              <Text style={styles.sectionTitle}>
-                Memory Changes
-              </Text>
-
-              <Text style={styles.sectionCount}>
-                {changedMemoryPrompts.length} prompts changed
-              </Text>
-            </View>
-
-            <Text style={styles.chevron}>
-              {memoryChangesOpen ? '⌃' : '⌄'}
-            </Text>
-          </Pressable>
-
-          {memoryChangesOpen && (
-            <View style={styles.sectionContent}>
-              {changedMemoryPrompts.length === 0 ? (
-                <Text style={styles.emptyPile}>
-                  No memory state changes in this lesson.
-                </Text>
-              ) : (
-                changedMemoryPrompts.map((result, index) => (
-                  <View key={index} style={styles.memoryChangeRow}>
-                    <Text style={styles.memoryChangeQuestion}>
-                      {result.question}
-                    </Text>
-
-                    <Text style={styles.memoryChangeText}>
-                      {formatMemoryState(result.memoryStateBefore)} →{' '}
-                      {formatMemoryState(result.memoryStateAfter)}
-                    </Text>
-                  </View>
-                ))
-              )}
-            </View>
-          )}
-        </View>
-
         <View style={styles.section}>
           <Pressable
             style={styles.sectionHeader}

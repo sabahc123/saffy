@@ -11,22 +11,14 @@ import {
 } from 'react-native';
 import { Card, createEmptyCard } from 'ts-fsrs';
 
-type MemoryState = 'seeded' | 'depositing' | 'banked';
-
 type Prompt = {
   id?: string;
   question: string;
   answer: string;
   acceptedAnswers?: string[];
-  memoryState?: MemoryState;
+  memoryState?: string;
   fsrsCard?: Card;
 };
-
-const memoryStateOrder: MemoryState[] = [
-  'seeded',
-  'depositing',
-  'banked',
-];
 
 function restoreFsrsCard(card?: Partial<Card>): Card {
   if (!card) {
@@ -53,6 +45,8 @@ function buildLegacyPromptId(index: number, question: string, answer: string) {
 function normalisePrompt(prompt: Partial<Prompt>, index: number): Prompt {
   return {
     ...prompt,
+    question: prompt.question ?? '',
+    answer: prompt.answer ?? '',
     id:
       prompt.id ??
       buildLegacyPromptId(index, prompt.question ?? '', prompt.answer ?? ''),
@@ -60,14 +54,6 @@ function normalisePrompt(prompt: Partial<Prompt>, index: number): Prompt {
     memoryState: prompt.memoryState ?? 'seeded',
     fsrsCard: restoreFsrsCard(prompt.fsrsCard),
   };
-}
-
-function formatMemoryState(state?: MemoryState) {
-  if (!state) {
-    return 'Seeded';
-  }
-
-  return state.charAt(0).toUpperCase() + state.slice(1);
 }
 
 export default function TopicSummaryScreen() {
@@ -87,11 +73,6 @@ export default function TopicSummaryScreen() {
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [lastCompletedAt, setLastCompletedAt] = useState<string | null>(null);
   const [hasCompletedLesson, setHasCompletedLesson] = useState(false);
-  const [statePanels, setStatePanels] = useState<Record<MemoryState, boolean>>({
-    seeded: false,
-    depositing: false,
-    banked: false,
-  });
 
   const [acceptedAnswersText, setAcceptedAnswersText] = useState<string[]>(
     initialPrompts.map((prompt) =>
@@ -202,27 +183,6 @@ export default function TopicSummaryScreen() {
     setIsEditing(false);
   }
 
-  const stateCounts = memoryStateOrder.reduce(
-    (counts, state) => {
-      counts[state] = prompts.filter(
-        (prompt) => (prompt.memoryState ?? 'seeded') === state
-      ).length;
-      return counts;
-    },
-    {
-      seeded: 0,
-      depositing: 0,
-      banked: 0,
-    } as Record<MemoryState, number>
-  );
-
-  function toggleStatePanel(state: MemoryState) {
-    setStatePanels((current) => ({
-      ...current,
-      [state]: !current[state],
-    }));
-  }
-
   return (
     <View style={styles.container}>
       <ScrollView
@@ -242,68 +202,7 @@ export default function TopicSummaryScreen() {
           </Text>
         )}
 
-        <View style={styles.stateSummary}>
-          {memoryStateOrder.map((state) => (
-            <View key={state} style={styles.stateCard}>
-              <Text style={styles.stateNumber}>{stateCounts[state]}</Text>
-              <Text style={styles.stateLabel}>
-                {formatMemoryState(state)}
-              </Text>
-            </View>
-          ))}
-        </View>
-
         <View style={styles.promptsSection}>
-          {memoryStateOrder.map((state) => {
-            const statePrompts = prompts.filter(
-              (prompt) => (prompt.memoryState ?? 'seeded') === state
-            );
-
-            return (
-              <View key={state} style={styles.stateSection}>
-                <Pressable
-                  style={styles.promptsHeader}
-                  onPress={() => toggleStatePanel(state)}
-                >
-                  <View>
-                    <Text style={styles.promptsTitle}>
-                      {formatMemoryState(state)}
-                    </Text>
-
-                    <Text style={styles.promptsCount}>
-                      {statePrompts.length} prompts
-                    </Text>
-                  </View>
-
-                  <Text style={styles.chevron}>
-                    {statePanels[state] ? '⌃' : '⌄'}
-                  </Text>
-                </Pressable>
-
-                {statePanels[state] && (
-                  <View style={styles.promptListContainer}>
-                    {statePrompts.length === 0 ? (
-                      <Text style={styles.emptyState}>
-                        No prompts in this state.
-                      </Text>
-                    ) : (
-                      statePrompts.map((prompt, index) => (
-                        <View key={`${state}-${index}`} style={styles.statePromptRow}>
-                          <Text style={styles.promptRowText}>
-                            {index + 1}. {prompt.question}
-                          </Text>
-                          <Text style={styles.promptAnswerText}>
-                            {prompt.answer}
-                          </Text>
-                        </View>
-                      ))
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          })}
-
           <Pressable
             style={styles.promptsHeader}
             onPress={() => {
@@ -429,15 +328,20 @@ export default function TopicSummaryScreen() {
         <Pressable
           style={[styles.startButton, isEditing && styles.startButtonDisabled]}
           disabled={isEditing}
-          onPress={() =>
+          onPress={() => {
+            const lessonSessionId = `lesson-${Date.now()}-${Math.random()
+              .toString(36)
+              .slice(2)}`;
+
             router.push({
               pathname: '/lesson',
               params: {
                 topicName,
                 items: JSON.stringify(prompts),
+                lessonSessionId,
               },
-            })
-          }
+            });
+          }}
         >
           <Text style={styles.startButtonText}>Start Full Lesson</Text>
         </Pressable>
