@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Pressable,
     ScrollView,
@@ -11,13 +11,25 @@ import {
 } from 'react-native';
 import { Card, createEmptyCard } from 'ts-fsrs';
 
+import { isMemoryDue } from '@/utils/memory-scheduling';
+import {
+    getDirectionLabel,
+    getSideNames,
+    loadTopicSettings,
+    saveTopicSettings,
+    type LessonDirection,
+    type TopicSettings,
+} from '@/utils/topic-direction';
+
 type Prompt = {
   id?: string;
   question: string;
   answer: string;
   acceptedAnswers?: string[];
+  questionAcceptedAnswers?: string[];
   memoryState?: string;
   fsrsCard?: Card;
+  reverseFsrsCard?: Card;
 };
 
 function restoreFsrsCard(card?: Partial<Card>): Card {
@@ -53,7 +65,21 @@ function normalisePrompt(prompt: Partial<Prompt>, index: number): Prompt {
     acceptedAnswers: prompt.acceptedAnswers ?? [],
     memoryState: prompt.memoryState ?? 'seeded',
     fsrsCard: restoreFsrsCard(prompt.fsrsCard),
+    ...(prompt.reverseFsrsCard && {
+      reverseFsrsCard: restoreFsrsCard(prompt.reverseFsrsCard),
+    }),
   };
+}
+
+function createLessonSessionId() {
+  return `lesson-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function parseAlternatives(text: string) {
+  return text
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 export default function TopicSummaryScreen() {
@@ -73,30 +99,78 @@ export default function TopicSummaryScreen() {
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [lastCompletedAt, setLastCompletedAt] = useState<string | null>(null);
   const [hasCompletedLesson, setHasCompletedLesson] = useState(false);
+  const [settings, setSettings] = useState<TopicSettings>({ twoWay: false });
+  const [draftSettings, setDraftSettings] = useState<TopicSettings>({
+    twoWay: false,
+  });
 
   const [acceptedAnswersText, setAcceptedAnswersText] = useState<string[]>(
     initialPrompts.map((prompt) =>
       (prompt.acceptedAnswers ?? []).join(', ')
     )
   );
+  const [questionAcceptedText, setQuestionAcceptedText] = useState<string[]>(
+    initialPrompts.map((prompt) =>
+      (prompt.questionAcceptedAnswers ?? []).join(', ')
+    )
+  );
+
+  const isEditingRef = useRef(false);
 
   useEffect(() => {
-    async function loadLearningState() {
-      if (!topicName) {
-        return;
+    isEditingRef.current = isEditing;
+  }, [isEditing]);
+
+  // Reload whenever this screen is shown, e.g. after quitting a lesson, so due
+  // counts and the FSRS cards handed to the next lesson are never stale.
+  useFocusEffect(
+    useCallback(() => {
+      async function loadLearningState() {
+        if (!topicName) {
+          return;
+        }
+
+        const topicKey = String(topicName);
+        const savedCompletedAt = await AsyncStorage.getItem(
+          `topic-last-completed-${topicKey}`
+        );
+
+        setLastCompletedAt(savedCompletedAt);
+        setHasCompletedLesson(Boolean(savedCompletedAt));
+
+        if (isEditingRef.current) {
+          return;
+        }
+
+        setSettings(await loadTopicSettings(topicKey));
+
+        const savedItems = await AsyncStorage.getItem(
+          `topic-items-${topicKey}`
+        );
+
+        if (savedItems) {
+          const loadedPrompts: Prompt[] = JSON.parse(savedItems).map(
+            (prompt: Partial<Prompt>, index: number) =>
+              normalisePrompt(prompt, index)
+          );
+
+          setPrompts(loadedPrompts);
+          setAcceptedAnswersText(
+            loadedPrompts.map((prompt) =>
+              (prompt.acceptedAnswers ?? []).join(', ')
+            )
+          );
+          setQuestionAcceptedText(
+            loadedPrompts.map((prompt) =>
+              (prompt.questionAcceptedAnswers ?? []).join(', ')
+            )
+          );
+        }
       }
 
-      const topicKey = String(topicName);
-      const savedCompletedAt = await AsyncStorage.getItem(
-        `topic-last-completed-${topicKey}`
-      );
-
-      setLastCompletedAt(savedCompletedAt);
-      setHasCompletedLesson(Boolean(savedCompletedAt));
-    }
-
-    loadLearningState();
-  }, [topicName]);
+      loadLearningState();
+    }, [topicName])
+  );
 
   function formatLessonTime(timestamp: string | null) {
     if (!timestamp) {
@@ -145,32 +219,46 @@ export default function TopicSummaryScreen() {
     setPrompts(updatedPrompts);
   }
 
-  function updateAcceptedAnswersText(
+  function updateAlternativesText(
+    side: 'answer' | 'question',
     index: number,
     value: string
   ) {
-    const updatedText = [...acceptedAnswersText];
+    const source =
+      side === 'answer' ? acceptedAnswersText : questionAcceptedText;
+    const updatedText = [...source];
 
     updatedText[index] = value;
 
-    setAcceptedAnswersText(updatedText);
+    if (side === 'answer') {
+      setAcceptedAnswersText(updatedText);
+    } else {
+      setQuestionAcceptedText(updatedText);
+    }
   }
 
   function startEditing() {
+    setDraftSettings(settings);
     setPromptsOpen(true);
     setIsEditing(true);
   }
 
   async function saveChanges() {
+    const twoWay = draftSettings.twoWay;
+
     const updatedPrompts = prompts.map((prompt, index) => ({
       ...prompt,
       question: prompt.question.trim(),
       answer: prompt.answer.trim(),
-      acceptedAnswers: (acceptedAnswersText[index] ?? '')
-        .split(',')
-        .map((answer) => answer.trim())
-        .filter(Boolean),
+      acceptedAnswers: parseAlternatives(acceptedAnswersText[index] ?? ''),
+      questionAcceptedAnswers: twoWay
+        ? parseAlternatives(questionAcceptedText[index] ?? '')
+        : prompt.questionAcceptedAnswers,
       memoryState: prompt.memoryState ?? 'seeded',
+      // Turning two-way on creates reverse cards (due now) where missing.
+      // Turning it off keeps existing reverse cards and their history.
+      reverseFsrsCard:
+        prompt.reverseFsrsCard ?? (twoWay ? createEmptyCard() : undefined),
     }));
 
     setPrompts(updatedPrompts);
@@ -180,8 +268,40 @@ export default function TopicSummaryScreen() {
       JSON.stringify(updatedPrompts)
     );
 
+    await saveTopicSettings(String(topicName), draftSettings);
+    setSettings(draftSettings);
+
     setIsEditing(false);
   }
+
+  function startLesson(direction: LessonDirection) {
+    const lessonSessionId = createLessonSessionId();
+
+    router.push({
+      pathname: '/lesson',
+      params: {
+        topicName,
+        items: JSON.stringify(prompts),
+        lessonSessionId,
+        direction,
+        directionLabel: settings.twoWay
+          ? getDirectionLabel(settings, direction)
+          : '',
+      },
+    });
+  }
+
+  function countDue(direction: LessonDirection) {
+    return prompts.filter((prompt) => {
+      const card =
+        direction === 'forward' ? prompt.fsrsCard : prompt.reverseFsrsCard;
+
+      return card ? isMemoryDue(card.due) : false;
+    }).length;
+  }
+
+  const visibleSettings = isEditing ? draftSettings : settings;
+  const sides = getSideNames(visibleSettings);
 
   return (
     <View style={styles.container}>
@@ -223,6 +343,79 @@ export default function TopicSummaryScreen() {
             </Text>
           </Pressable>
 
+          {isEditing && (
+            <View style={styles.settingsPanel}>
+              <Text style={styles.settingsLabel}>Test this topic</Text>
+
+              <View style={styles.choiceRow}>
+                <Pressable
+                  style={[
+                    styles.choice,
+                    !draftSettings.twoWay && styles.choiceSelected,
+                  ]}
+                  onPress={() =>
+                    setDraftSettings({ ...draftSettings, twoWay: false })
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.choiceText,
+                      !draftSettings.twoWay && styles.choiceTextSelected,
+                    ]}
+                  >
+                    One way
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={[
+                    styles.choice,
+                    draftSettings.twoWay && styles.choiceSelected,
+                  ]}
+                  onPress={() =>
+                    setDraftSettings({ ...draftSettings, twoWay: true })
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.choiceText,
+                      draftSettings.twoWay && styles.choiceTextSelected,
+                    ]}
+                  >
+                    Both ways
+                  </Text>
+                </Pressable>
+              </View>
+
+              {draftSettings.twoWay && (
+                <View style={styles.sideRow}>
+                  <TextInput
+                    style={[styles.inputCell, styles.sideInput]}
+                    value={draftSettings.questionSideName ?? ''}
+                    onChangeText={(value) =>
+                      setDraftSettings({
+                        ...draftSettings,
+                        questionSideName: value,
+                      })
+                    }
+                    placeholder="Question side name"
+                  />
+                  <TextInput
+                    style={[styles.inputCell, styles.sideInput]}
+                    value={draftSettings.answerSideName ?? ''}
+                    onChangeText={(value) =>
+                      setDraftSettings({
+                        ...draftSettings,
+                        answerSideName: value,
+                      })
+                    }
+                    placeholder="Answer side name"
+                  />
+                </View>
+              )}
+            </View>
+          )}
+
           {promptsOpen && (
             <View style={styles.promptListContainer}>
               <View style={styles.tableHeader}>
@@ -232,7 +425,7 @@ export default function TopicSummaryScreen() {
                     styles.questionColumn,
                   ]}
                 >
-                  Question
+                  {sides.question}
                 </Text>
 
                 <Text
@@ -241,7 +434,7 @@ export default function TopicSummaryScreen() {
                     styles.answerColumn,
                   ]}
                 >
-                  Answer
+                  {sides.answer}
                 </Text>
               </View>
 
@@ -259,6 +452,22 @@ export default function TopicSummaryScreen() {
                           autoCorrect={false}
                           autoCapitalize="none"
                         />
+
+                        {draftSettings.twoWay && (
+                          <TextInput
+                            style={[
+                              styles.inputCell,
+                              styles.acceptedAnswersInput,
+                            ]}
+                            value={questionAcceptedText[index] ?? ''}
+                            onChangeText={(value) =>
+                              updateAlternativesText('question', index, value)
+                            }
+                            placeholder="Also accept..."
+                            autoCorrect={false}
+                            autoCapitalize="none"
+                          />
+                        )}
                       </View>
 
                       <View style={styles.answerColumn}>
@@ -279,7 +488,7 @@ export default function TopicSummaryScreen() {
                           ]}
                           value={acceptedAnswersText[index] ?? ''}
                           onChangeText={(value) =>
-                            updateAcceptedAnswersText(index, value)
+                            updateAlternativesText('answer', index, value)
                           }
                           placeholder="Also accept..."
                           autoCorrect={false}
@@ -289,14 +498,19 @@ export default function TopicSummaryScreen() {
                     </>
                   ) : (
                     <>
-                      <Text
-                        style={[
-                          styles.cell,
-                          styles.questionColumn,
-                        ]}
-                      >
-                        {index + 1}. {prompt.question}
-                      </Text>
+                      <View style={styles.questionColumn}>
+                        <Text style={styles.cell}>
+                          {index + 1}. {prompt.question}
+                        </Text>
+
+                        {settings.twoWay &&
+                          (prompt.questionAcceptedAnswers?.length ?? 0) > 0 && (
+                            <Text style={styles.acceptedAnswers}>
+                              Also accept:{' '}
+                              {prompt.questionAcceptedAnswers?.join(', ')}
+                            </Text>
+                          )}
+                      </View>
 
                       <View style={styles.answerColumn}>
                         <Text style={styles.cell}>{prompt.answer}</Text>
@@ -325,26 +539,37 @@ export default function TopicSummaryScreen() {
           </Pressable>
         </View>
 
-        <Pressable
-          style={[styles.startButton, isEditing && styles.startButtonDisabled]}
-          disabled={isEditing}
-          onPress={() => {
-            const lessonSessionId = `lesson-${Date.now()}-${Math.random()
-              .toString(36)
-              .slice(2)}`;
+        {settings.twoWay ? (
+          (['forward', 'reverse'] as const).map((direction) => (
+            <View key={direction} style={styles.directionSection}>
+              <Text style={styles.directionTitle}>
+                {getDirectionLabel(settings, direction)}
+              </Text>
+              <Text style={styles.directionDue}>
+                {countDue(direction)} due
+              </Text>
 
-            router.push({
-              pathname: '/lesson',
-              params: {
-                topicName,
-                items: JSON.stringify(prompts),
-                lessonSessionId,
-              },
-            });
-          }}
-        >
-          <Text style={styles.startButtonText}>Start Full Lesson</Text>
-        </Pressable>
+              <Pressable
+                style={[
+                  styles.startButton,
+                  isEditing && styles.startButtonDisabled,
+                ]}
+                disabled={isEditing}
+                onPress={() => startLesson(direction)}
+              >
+                <Text style={styles.startButtonText}>Start Full Lesson</Text>
+              </Pressable>
+            </View>
+          ))
+        ) : (
+          <Pressable
+            style={[styles.startButton, isEditing && styles.startButtonDisabled]}
+            disabled={isEditing}
+            onPress={() => startLesson('forward')}
+          >
+            <Text style={styles.startButtonText}>Start Full Lesson</Text>
+          </Pressable>
+        )}
 
         <View style={styles.bottomSpacing} />
       </ScrollView>
@@ -353,6 +578,71 @@ export default function TopicSummaryScreen() {
 }
 
 const styles = StyleSheet.create({
+
+  settingsPanel: {
+    paddingBottom: 12,
+  },
+
+  settingsLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+
+  choiceRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+
+  choice: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#CCCCCC',
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+
+  choiceSelected: {
+    backgroundColor: '#000000',
+    borderColor: '#000000',
+  },
+
+  choiceText: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+
+  choiceTextSelected: {
+    color: '#FFFFFF',
+  },
+
+  sideRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
+  },
+
+  sideInput: {
+    flex: 1,
+    width: undefined,
+  },
+
+  directionSection: {
+    marginBottom: 20,
+  },
+
+  directionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+
+  directionDue: {
+    fontSize: 14,
+    color: '#666666',
+    marginTop: 3,
+    marginBottom: 10,
+  },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',

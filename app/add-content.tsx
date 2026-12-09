@@ -12,6 +12,12 @@ import {
 } from 'react-native';
 import { Card, createEmptyCard } from 'ts-fsrs';
 
+import {
+  getSideNames,
+  loadTopicSettings,
+  type TopicSettings,
+} from '@/utils/topic-direction';
+
 // Legacy field kept in stored data for compatibility only (Decisions 066/067).
 // It is frozen: new prompts get 'seeded' purely to keep the stored shape
 // consistent. FSRS (fsrsCard) is the record of each memory's learning evidence.
@@ -22,9 +28,20 @@ type Prompt = {
   question: string;
   answer: string;
   acceptedAnswers: string[];
+  // Two-way topics: alternatives when the question side is the expected answer.
+  questionAcceptedAnswers?: string[];
   memoryState: MemoryState;
   fsrsCard: Card;
+  // Two-way topics: FSRS card for the answer → question direction.
+  reverseFsrsCard?: Card;
 };
+
+function parseAlternatives(text: string) {
+  return text
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 export default function AddContentScreen() {
   const { topicName, editIndex } = useLocalSearchParams();
@@ -33,6 +50,8 @@ export default function AddContentScreen() {
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [acceptedAnswersText, setAcceptedAnswersText] = useState('');
+  const [questionAcceptedText, setQuestionAcceptedText] = useState('');
+  const [settings, setSettings] = useState<TopicSettings>({ twoWay: false });
   const [items, setItems] = useState<Prompt[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -63,10 +82,8 @@ export default function AddContentScreen() {
       return;
     }
 
-    const acceptedAnswers = acceptedAnswersText
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
+    const acceptedAnswers = parseAlternatives(acceptedAnswersText);
+    const questionAcceptedAnswers = parseAlternatives(questionAcceptedText);
 
     if (editingIndex !== null) {
       const existingPrompt = items[editingIndex];
@@ -76,6 +93,9 @@ export default function AddContentScreen() {
         question: question.trim(),
         answer: answer.trim(),
         acceptedAnswers,
+        questionAcceptedAnswers: settings.twoWay
+          ? questionAcceptedAnswers
+          : existingPrompt.questionAcceptedAnswers,
       };
 
       const updatedItems = [...items];
@@ -91,6 +111,10 @@ export default function AddContentScreen() {
         acceptedAnswers,
         memoryState: 'seeded',
         fsrsCard: createEmptyCard(),
+        ...(settings.twoWay && {
+          questionAcceptedAnswers,
+          reverseFsrsCard: createEmptyCard(),
+        }),
       };
 
       setItems([...items, newPrompt]);
@@ -99,6 +123,7 @@ export default function AddContentScreen() {
     setQuestion('');
     setAnswer('');
     setAcceptedAnswersText('');
+    setQuestionAcceptedText('');
 
     questionInputRef.current?.focus();
   }
@@ -111,6 +136,9 @@ export default function AddContentScreen() {
     setAcceptedAnswersText(
       item.acceptedAnswers?.join(', ') ?? ''
     );
+    setQuestionAcceptedText(
+      item.questionAcceptedAnswers?.join(', ') ?? ''
+    );
     setEditingIndex(index);
 
     questionInputRef.current?.focus();
@@ -119,6 +147,8 @@ export default function AddContentScreen() {
   useEffect(() => {
     async function loadItems() {
       setHasLoaded(false);
+
+      setSettings(await loadTopicSettings(String(topicName)));
 
       const savedItems = await AsyncStorage.getItem(
         `topic-items-${topicName}`
@@ -143,8 +173,10 @@ export default function AddContentScreen() {
               question: string;
               answer: string;
               acceptedAnswers?: string[];
+              questionAcceptedAnswers?: string[];
               memoryState?: MemoryState;
               fsrsCard?: Partial<Card>;
+              reverseFsrsCard?: Partial<Card>;
             },
             index: number
           ) => ({
@@ -158,6 +190,13 @@ export default function AddContentScreen() {
             acceptedAnswers: item.acceptedAnswers ?? [],
             memoryState: item.memoryState ?? 'seeded',
             fsrsCard: restoreFsrsCard(item.fsrsCard),
+            // Keep two-way data intact; never drop a reverse card's history.
+            ...(item.questionAcceptedAnswers && {
+              questionAcceptedAnswers: item.questionAcceptedAnswers,
+            }),
+            ...(item.reverseFsrsCard && {
+              reverseFsrsCard: restoreFsrsCard(item.reverseFsrsCard),
+            }),
           })
         );
 
@@ -172,6 +211,9 @@ export default function AddContentScreen() {
             setAnswer(item.answer);
             setAcceptedAnswersText(
               item.acceptedAnswers.join(', ')
+            );
+            setQuestionAcceptedText(
+              item.questionAcceptedAnswers?.join(', ') ?? ''
             );
             setEditingIndex(index);
           }
@@ -201,6 +243,38 @@ export default function AddContentScreen() {
     saveItems();
   }, [items, topicName, hasLoaded]);
 
+  const sides = getSideNames(settings);
+  const questionLabel = sides.question;
+  const answerLabel = sides.answer;
+
+  // Home lists topics from 'saved-topics'; add this one if it is not there yet.
+  async function finishTopic() {
+    const name = String(topicName);
+    const savedTopics = await AsyncStorage.getItem('saved-topics');
+    const topics: (string | { name: string })[] = savedTopics
+      ? JSON.parse(savedTopics)
+      : [];
+
+    const alreadySaved = topics.some(
+      (topic) => (typeof topic === 'string' ? topic : topic.name) === name
+    );
+
+    if (!alreadySaved) {
+      await AsyncStorage.setItem(
+        'saved-topics',
+        JSON.stringify([...topics, name])
+      );
+    }
+
+    router.push({
+      pathname: '/topic-summary',
+      params: {
+        topicName,
+        items: JSON.stringify(items),
+      },
+    });
+  }
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Add content</Text>
@@ -211,7 +285,7 @@ export default function AddContentScreen() {
         Enter at least 10 prompts to create your topic.
       </Text>
 
-      <Text style={styles.label}>Question</Text>
+      <Text style={styles.label}>{questionLabel}</Text>
 
       <TextInput
         ref={questionInputRef}
@@ -223,7 +297,7 @@ export default function AddContentScreen() {
         autoCapitalize="none"
       />
 
-      <Text style={styles.label}>Answer</Text>
+      <Text style={styles.label}>{answerLabel}</Text>
 
       <TextInput
         style={styles.input}
@@ -235,7 +309,9 @@ export default function AddContentScreen() {
       />
 
       <Text style={styles.label}>
-        Also accept (optional)
+        {settings.twoWay
+          ? `Also accept for ${answerLabel} (optional)`
+          : 'Also accept (optional)'}
       </Text>
 
       <TextInput
@@ -246,6 +322,23 @@ export default function AddContentScreen() {
         autoCorrect={false}
         autoCapitalize="none"
       />
+
+      {settings.twoWay && (
+        <>
+          <Text style={styles.label}>
+            Also accept for {questionLabel} (optional)
+          </Text>
+
+          <TextInput
+            style={styles.input}
+            placeholder="e.g. livre"
+            value={questionAcceptedText}
+            onChangeText={setQuestionAcceptedText}
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+        </>
+      )}
 
       <Text style={styles.acceptedAnswersHint}>
         Separate alternative answers with commas.
@@ -276,6 +369,14 @@ export default function AddContentScreen() {
                   Also accept: {item.acceptedAnswers.join(', ')}
                 </Text>
               )}
+
+              {settings.twoWay &&
+                (item.questionAcceptedAnswers?.length ?? 0) > 0 && (
+                  <Text style={styles.itemAcceptedAnswers}>
+                    Also accept for {questionLabel}:{' '}
+                    {item.questionAcceptedAnswers?.join(', ')}
+                  </Text>
+                )}
             </View>
 
             <Pressable onPress={() => editItem(index)}>
@@ -291,15 +392,7 @@ export default function AddContentScreen() {
           items.length < 10 && styles.doneButtonDisabled,
         ]}
         disabled={items.length < 10}
-        onPress={() =>
-          router.push({
-            pathname: '/topic-summary',
-            params: {
-              topicName,
-              items: JSON.stringify(items),
-            },
-          })
-        }
+        onPress={finishTopic}
       >
         <Text
           style={[

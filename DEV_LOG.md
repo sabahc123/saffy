@@ -512,3 +512,43 @@ The next major architectural milestone is replacing simple latest-result pile lo
 ### Still to test
 
 - Running on a physical iPhone requires the SDK 58 version of Expo Go.
+
+
+## 9 December 2026 — Two-way topics (Decisions 068–073)
+
+### Completed
+
+- Create Topic: learners choose One way or Both ways; two-way topics can
+  optionally name each side (e.g. French / English).
+- Topic settings are stored under `topic-settings-${topicName}`
+  (`twoWay`, `questionSideName`, `answerSideName`). Topics without settings
+  are one-way, so existing topics are unchanged.
+- Prompts gain two optional fields:
+  - `reverseFsrsCard`: separate FSRS card for the answer → question direction.
+  - `questionAcceptedAnswers`: alternatives when the question side is expected.
+  The existing `fsrsCard` remains the forward direction and is untouched.
+- Add Content: two-way topics show a second "Also accept" field and create a
+  reverse card for each new prompt.
+- Lesson Preview:
+  - two-way topics show one section per direction with its own due count and
+    Start Full Lesson button;
+  - Edit mode can switch one-way/two-way and rename sides, and edit question-side
+    alternatives. Turning two-way on creates missing reverse cards (due now);
+    turning it off keeps reverse cards and their history.
+  - Prompts are now reloaded from storage whenever the screen is shown, so a
+    lesson started after quitting another never schedules from stale FSRS cards.
+- Lesson: shows, checks and schedules according to direction, updating only
+  that direction's FSRS card.
+- Results: shows the direction label for two-way lessons.
+- Fixed: new topics were never added to `saved-topics` (regression since
+  19 August), so they did not appear on Home. Topics are now added when Done is
+  tapped on Add Content.
+
+### Checks
+
+- TypeScript: 0 errors. Lint: passed. iOS bundle export: succeeded.
+
+### Still OPEN
+
+- Which direction Saffy recommends when both have due memories.
+- Lesson size and due-memory selection (lessons remain Full Lessons).

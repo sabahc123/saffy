@@ -15,6 +15,11 @@ import {
 } from 'react-native';
 import { Card, createEmptyCard, fsrs, Rating } from 'ts-fsrs';
 
+import {
+  parseDirection,
+  type LessonDirection,
+} from '@/utils/topic-direction';
+
 // Legacy field kept in stored data for compatibility only (Decisions 066/067).
 // It is frozen: lessons do not update it and it has no product meaning.
 // FSRS (fsrsCard) is the record of each memory's learning evidence.
@@ -25,10 +30,35 @@ type Prompt = {
   question: string;
   answer: string;
   acceptedAnswers?: string[];
+  questionAcceptedAnswers?: string[];
   memoryState: MemoryState;
   fsrsCard: Card;
+  reverseFsrsCard?: Card;
   sourceTopicName?: string;
 };
+
+// What the learner sees and must recall for a prompt in a given direction.
+function getPromptSides(prompt: Prompt, direction: LessonDirection) {
+  if (direction === 'reverse') {
+    return {
+      shown: prompt.answer,
+      expected: prompt.question,
+      alternatives: prompt.questionAcceptedAnswers ?? [],
+    };
+  }
+
+  return {
+    shown: prompt.question,
+    expected: prompt.answer,
+    alternatives: prompt.acceptedAnswers ?? [],
+  };
+}
+
+// Each direction has its own FSRS card (Decision 069).
+const CARD_FIELD = {
+  forward: 'fsrsCard',
+  reverse: 'reverseFsrsCard',
+} as const;
 
 type LessonAnswer = {
   id: string;
@@ -45,7 +75,8 @@ const scheduler = fsrs({
 });
 
 export default function LessonScreen() {
-  const { topicName, items, lessonSessionId } = useLocalSearchParams();
+  const { topicName, items, lessonSessionId, direction, directionLabel } =
+    useLocalSearchParams();
 
   const routeKey =
     typeof lessonSessionId === 'string' && lessonSessionId
@@ -57,6 +88,10 @@ export default function LessonScreen() {
       key={routeKey}
       topicName={typeof topicName === 'string' ? topicName : undefined}
       items={typeof items === 'string' ? items : undefined}
+      direction={parseDirection(direction)}
+      directionLabel={
+        typeof directionLabel === 'string' ? directionLabel : ''
+      }
     />
   );
 }
@@ -64,9 +99,13 @@ export default function LessonScreen() {
 function LessonSession({
   topicName,
   items,
+  direction,
+  directionLabel,
 }: {
   topicName?: string;
   items?: string;
+  direction: LessonDirection;
+  directionLabel: string;
 }) {
   const router = useRouter();
 
@@ -142,6 +181,9 @@ function LessonSession({
   }, [countdown]);
 
   const currentPrompt = shuffledPrompts[currentIndex];
+  const currentSides = currentPrompt
+    ? getPromptSides(currentPrompt, direction)
+    : undefined;
 
   function normaliseAnswer(answer: string) {
     return answer
@@ -156,10 +198,8 @@ function LessonSession({
     prompt: Prompt,
     submittedAnswer: string
   ) {
-    const acceptableAnswers = [
-      prompt.answer,
-      ...(prompt.acceptedAnswers ?? []),
-    ];
+    const sides = getPromptSides(prompt, direction);
+    const acceptableAnswers = [sides.expected, ...sides.alternatives];
 
     const normalisedSubmittedAnswer =
       normaliseAnswer(submittedAnswer);
@@ -179,8 +219,10 @@ function LessonSession({
       ? Rating.Good
       : Rating.Again;
 
+    const cardField = CARD_FIELD[direction];
+
     const result = scheduler.next(
-      restoreFsrsCard(prompt.fsrsCard),
+      restoreFsrsCard(prompt[cardField]),
       new Date(),
       rating
     );
@@ -220,8 +262,8 @@ function LessonSession({
         return {
           ...storedPrompt,
           id: storedPrompt.id ?? prompt.id,
-          fsrsCard: restoreFsrsCard(
-            result.card ?? storedPrompt.fsrsCard
+          [cardField]: restoreFsrsCard(
+            result.card ?? storedPrompt[cardField]
           ),
         };
       }
@@ -276,6 +318,7 @@ function LessonSession({
           pathname: '/results',
           params: {
             topicName,
+            directionLabel,
             results: JSON.stringify(updatedAnswers),
           },
         });
@@ -313,10 +356,9 @@ function LessonSession({
 
     recordAnswer({
       id: currentPrompt.id,
-      question: currentPrompt.question,
-      correctAnswer: currentPrompt.answer,
-      acceptedAnswers:
-        currentPrompt.acceptedAnswers ?? [],
+      question: currentSides?.shown ?? '',
+      correctAnswer: currentSides?.expected ?? '',
+      acceptedAnswers: currentSides?.alternatives ?? [],
       userAnswer: submittedAnswer,
       skipped: false,
       isCorrect,
@@ -330,10 +372,9 @@ function LessonSession({
 
     recordAnswer({
       id: currentPrompt.id,
-      question: currentPrompt.question,
-      correctAnswer: currentPrompt.answer,
-      acceptedAnswers:
-        currentPrompt.acceptedAnswers ?? [],
+      question: currentSides?.shown ?? '',
+      correctAnswer: currentSides?.expected ?? '',
+      acceptedAnswers: currentSides?.alternatives ?? [],
       userAnswer: '',
       skipped: true,
       isCorrect: false,
@@ -389,7 +430,7 @@ function LessonSession({
 
           <View style={styles.questionCard}>
             <Text style={styles.question}>
-              {currentPrompt?.question}
+              {currentSides?.shown}
             </Text>
 
             <TextInput

@@ -19,7 +19,7 @@ type LessonAnswer = {
 };
 
 export default function ResultsScreen() {
-  const { topicName, results } = useLocalSearchParams();
+  const { topicName, results, directionLabel } = useLocalSearchParams();
   const router = useRouter();
 
   const lessonResults = useMemo<LessonAnswer[]>(() => {
@@ -69,6 +69,10 @@ export default function ResultsScreen() {
       </Text>
 
       <Text style={styles.topicName}>{topicName}</Text>
+
+      {typeof directionLabel === 'string' && directionLabel !== '' && (
+        <Text style={styles.directionLabel}>{directionLabel}</Text>
+      )}
 
       <View style={styles.scoreRow}>
         <Text style={styles.score}>
@@ -194,6 +198,13 @@ export default function ResultsScreen() {
 }
 
 const styles = StyleSheet.create({
+  directionLabel: {
+    fontSize: 15,
+    color: '#666666',
+    marginTop: -12,
+    marginBottom: 18,
+  },
+
   container: {
     flex: 1,
     paddingHorizontal: 24,
