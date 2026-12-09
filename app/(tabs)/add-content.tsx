@@ -11,6 +11,9 @@ import {
 } from 'react-native';
 import { Card, createEmptyCard } from 'ts-fsrs';
 
+// Legacy field kept in stored data for compatibility only (Decisions 066/067).
+// It is frozen: new prompts get 'seeded' purely to keep the stored shape
+// consistent. FSRS (fsrsCard) is the record of each memory's learning evidence.
 type MemoryState = 'seeded' | 'depositing' | 'banked';
 
 type Prompt = {

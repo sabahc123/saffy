@@ -14,6 +14,9 @@ import {
 } from 'react-native';
 import { Card, createEmptyCard, fsrs, Rating } from 'ts-fsrs';
 
+// Legacy field kept in stored data for compatibility only (Decisions 066/067).
+// It is frozen: lessons do not update it and it has no product meaning.
+// FSRS (fsrsCard) is the record of each memory's learning evidence.
 type MemoryState = 'seeded' | 'depositing' | 'banked';
 
 type Prompt = {
@@ -34,8 +37,6 @@ type LessonAnswer = {
   userAnswer: string;
   skipped: boolean;
   isCorrect: boolean;
-  memoryStateBefore?: MemoryState;
-  memoryStateAfter?: MemoryState;
 };
 
 const scheduler = fsrs({
@@ -169,29 +170,6 @@ function LessonSession({
     );
   }
 
-  function getUpdatedMemoryState(
-    currentState: MemoryState,
-    isCorrect: boolean
-  ): MemoryState {
-    if (isCorrect) {
-      if (currentState === 'seeded') {
-        return 'depositing';
-      }
-
-      return currentState;
-    }
-
-    if (currentState === 'depositing') {
-      return 'seeded';
-    }
-
-    if (currentState === 'banked') {
-      return 'depositing';
-    }
-
-    return 'seeded';
-  }
-
   async function updateMemoryAfterAnswer(
     prompt: Prompt,
     isCorrect: boolean
@@ -241,10 +219,6 @@ function LessonSession({
         return {
           ...storedPrompt,
           id: storedPrompt.id ?? prompt.id,
-          memoryState: getUpdatedMemoryState(
-            storedPrompt.memoryState ?? 'seeded',
-            isCorrect
-          ),
           fsrsCard: restoreFsrsCard(
             result.card ?? storedPrompt.fsrsCard
           ),
@@ -278,26 +252,10 @@ function LessonSession({
 
   // Show feedback briefly before advancing to the next prompt.
   async function recordAnswer(answer: LessonAnswer) {
-    const promptStateBefore =
-      currentPrompt?.memoryState ?? 'seeded';
-    const promptStateAfter =
-      currentPrompt
-        ? getUpdatedMemoryState(
-            promptStateBefore,
-            answer.isCorrect
-          )
-        : promptStateBefore;
-
-    const answerRecord: LessonAnswer = {
-      ...answer,
-      memoryStateBefore: promptStateBefore,
-      memoryStateAfter: promptStateAfter,
-    };
-
-    const updatedAnswers = [...lessonAnswers, answerRecord];
+    const updatedAnswers = [...lessonAnswers, answer];
 
     setLessonAnswers(updatedAnswers);
-    setFeedback(answerRecord);
+    setFeedback(answer);
 
     Keyboard.dismiss();
 

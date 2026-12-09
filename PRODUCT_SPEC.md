@@ -136,6 +136,11 @@ order to use Saffy effectively.
 A memory's learning history remains important, even when the learner is not
 shown a literal state label.
 
+Stored prompts contain a legacy internal `memoryState` field for compatibility
+only. It is frozen, has no product meaning and does not affect scheduling
+(Decision 067). There is no Depositing → Banked threshold; that question is
+retired.
+
 ---
 
 # 5. Scheduling
@@ -516,7 +521,7 @@ know it once:
 - Know it fairly well
 - Know it very well
 
-This would NOT determine the prompt's memory state.
+This would NOT override observed retrieval or FSRS scheduling.
 
 Observed retrieval should take precedence over self-assessment.
 

@@ -105,25 +105,33 @@ Current high-level principles include:
 - Short-term FSRS learning/relearning is disabled for the MVP.
 - Incorrect memories are not automatically repeated within the same lesson.
 - A correct answer does not remove a memory from future learning.
-- Memory history must not be erased when a user-facing memory state moves
-  backwards.
-- Banked does not mean permanently learned.
+- A memory's FSRS learning history must never be erased or reset.
 
 Do not introduce arbitrary mastery rules such as a fixed number of correct
 answers.
 
 
-## 4. Memory States
+## 4. Memory States (retired)
 
-Saffy's user-facing memory lifecycle is:
+Saffy does not have a learner-facing memory-state lifecycle (Decision 066).
+Do not show Seeded, Depositing or Banked, or any replacement mastery ladder,
+to learners.
 
-Seeded → Depositing → Banked
+Progress is communicated through lesson performance, successful retrievals and
+upcoming reviews.
 
-These states are not substitutes for the underlying FSRS data.
+Stored prompts still contain a legacy `memoryState` field for compatibility.
+It is frozen (Decision 067):
 
-The exact threshold for Depositing → Banked is currently OPEN.
+- lessons do not update it,
+- new prompts are created as `seeded` only to keep the stored shape consistent,
+- it has no product meaning and must not drive scheduling or UI.
 
-Do not implement a Banked threshold until the product decision has been made.
+Do not delete the field from stored data or reintroduce logic that updates it.
+
+The Depositing → Banked threshold is retired, not OPEN.
+
+FSRS data (`fsrsCard`) is the record of each memory's learning evidence.
 
 
 ## 5. Lesson Rules
@@ -157,8 +165,7 @@ Core product principle:
 
 **Saffy recommends. The learner decides.**
 
-Saffy should guide learners towards useful practice without unnecessarily
-restricting them.
+Saffy should guide learners towards useful practice without unnecessarily restricting them.
 
 Users should retain the ability to practise material manually, including
 material that is not currently due.

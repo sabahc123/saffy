@@ -16,8 +16,6 @@ type LessonAnswer = {
   userAnswer: string;
   skipped: boolean;
   isCorrect: boolean;
-  memoryStateBefore?: string;
-  memoryStateAfter?: string;
 };
 
 export default function ResultsScreen() {
@@ -294,25 +292,6 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
   },
 
-  stateRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEE',
-  },
-
-  stateLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-
-  stateValue: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-
   tableHeader: {
     flexDirection: 'row',
     borderBottomWidth: 1,
@@ -362,29 +341,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     marginTop: 4,
-  },
-
-  memoryChangeRow: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEE',
-  },
-
-  memoryChangeQuestion: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-
-  memoryChangeText: {
-    fontSize: 12,
-    color: '#666666',
-    marginTop: 6,
-  },
-
-  emptyPile: {
-    fontSize: 14,
-    color: '#999999',
-    paddingVertical: 8,
   },
 
   bottomSpacing: {

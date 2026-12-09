@@ -448,3 +448,32 @@ The next major architectural milestone is replacing simple latest-result pile lo
   upcoming review guidance rather than a visible memory-state ladder.
 - Lesson restart fix is intentionally limited to lesson-local UI state; no
   learning data, scheduler logic or memory history is reset.
+
+
+## 3 December 2026 — Decision 066 audit and memoryState freeze
+
+### Completed
+
+- Audited the codebase and documentation against Decision 066. No learner-facing
+  Seeded / Depositing / Banked references remained in the UI.
+- Froze the legacy `memoryState` field in line with Decision 067:
+  - Lessons no longer update `memoryState`; existing stored values are left
+    untouched.
+  - Removed the memory-state transition logic from the lesson screen.
+  - Lesson answer records no longer capture memory state before/after.
+  - New prompts are still created as `seeded` only to keep the stored shape
+    consistent.
+- Removed unused memory-state, pile and modal styles left over in Topic Summary
+  and Results.
+- Retired the Depositing → Banked threshold (previously OPEN).
+- Marked Decisions 039–042, 044, 047, 064 and 065 as superseded or partly
+  superseded by 066/067 in the Decision Log.
+- Updated AGENTS.md so agent guidance no longer describes a user-facing memory
+  lifecycle.
+
+### Unchanged
+
+- FSRS cards, due dates, prompt IDs and the Good / Again mapping.
+- Older `topic-last-results` entries may still contain memoryStateBefore/After;
+  these are ignored.
+

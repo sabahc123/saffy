@@ -388,72 +388,9 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
 
-  learningSummary: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 22,
-  },
-
-  pileCard: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
-    borderRadius: 10,
-  },
-
-  pileNumber: {
-    fontSize: 24,
-    fontWeight: '600',
-  },
-
-  pileLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 3,
-  },
-
-  pileHint: {
-    fontSize: 11,
-    color: '#888888',
-    marginTop: 4,
-  },
-
-  stateSummary: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 18,
-  },
-
-  stateCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
-    borderRadius: 10,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-
-  stateNumber: {
-    fontSize: 24,
-    fontWeight: '600',
-  },
-
-  stateLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-
   promptsSection: {
     borderTopWidth: 1,
     borderTopColor: '#E5E5E5',
-  },
-
-  stateSection: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
   },
 
   promptsHeader: {
@@ -482,29 +419,6 @@ const styles = StyleSheet.create({
   promptListContainer: {
     paddingBottom: 8,
     paddingTop: 8,
-  },
-
-  statePromptRow: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEE',
-  },
-
-  promptRowText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-
-  promptAnswerText: {
-    fontSize: 14,
-    color: '#666666',
-    marginTop: 4,
-  },
-
-  emptyState: {
-    fontSize: 14,
-    color: '#999999',
-    paddingVertical: 8,
   },
 
   tableHeader: {
@@ -594,79 +508,5 @@ const styles = StyleSheet.create({
 
   bottomSpacing: {
     height: 100,
-  },
-
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-
-  modalCard: {
-    maxHeight: '70%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 22,
-  },
-
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-  },
-
-  modalTimestamp: {
-    fontSize: 13,
-    color: '#777777',
-    marginTop: 5,
-    marginBottom: 16,
-  },
-
-  modalList: {
-    marginBottom: 18,
-  },
-
-  modalPromptRow: {
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEE',
-  },
-
-  modalPrompt: {
-    fontSize: 15,
-  },
-
-  emptyPile: {
-    fontSize: 14,
-    color: '#999999',
-    paddingVertical: 12,
-  },
-
-  modalStartButton: {
-    width: '100%',
-    padding: 15,
-    borderRadius: 10,
-    backgroundColor: '#000000',
-    alignItems: 'center',
-  },
-
-  modalStartButtonDisabled: {
-    backgroundColor: '#CCCCCC',
-  },
-
-  modalStartButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-
-  modalCloseButton: {
-    alignItems: 'center',
-    paddingTop: 14,
-  },
-
-  modalCloseText: {
-    fontSize: 15,
-    color: '#666666',
   },
 });
