@@ -64,6 +64,9 @@ A question-and-answer pair that the learner wants to remember.
 Each prompt is treated as an individual memory and develops its own learning
 history and schedule.
 
+In a two-way topic, each direction of a prompt is a separate memory with its
+own learning history and schedule.
+
 
 ## Learner-facing progress
 
@@ -378,6 +381,37 @@ retrieval performance, successful recall and upcoming review timing rather than
 exposing a separate user-facing state model.
 
 
+## Lesson direction
+
+A topic is either one-way or two-way, chosen by the learner when the topic is
+created and changeable later.
+
+In a two-way topic, each prompt can be tested in either direction. Each
+direction is a separate memory with its own FSRS card and due date. Both
+directions are created from day one.
+
+Directions are labelled using the topic's optional side names (for example
+French → English). Without side names, Saffy uses Question → Answer and
+Answer → Question. Side names can be renamed later.
+
+A lesson tests one direction only. The pre-lesson page shows a section for each
+direction, with its own due count and option to start. Mixing directions within
+a lesson may be revisited in future.
+
+Turning two-way on for an existing topic creates reverse memories for every
+prompt, due immediately. Turning it off hides the reverse direction without
+deleting its learning history; turning it back on resumes that history.
+
+The Results screen shows which direction the lesson tested.
+
+The "Last lesson" time on the pre-lesson page remains one per topic, not one
+per direction.
+
+Which direction Saffy recommends when both directions have due memories is:
+
+**OPEN**
+
+
 ## Lesson order
 
 Prompts within a lesson should not always appear in the same predictable
@@ -410,6 +444,15 @@ normalisation rules.
 
 AI-based semantic answer evaluation is not part of the current MVP unless
 separately specified.
+
+In two-way topics, each side of a prompt may have alternative accepted answers.
+
+Leading English articles (a, an, the) are ignored. Other languages' articles
+are not, so "le chien" and "chien" are different answers; articles matter for
+learning noun genders. A known edge case is accepted: a non-English answer
+beginning with the word "a" (for example "a casa") has it stripped.
+
+Accents must be typed correctly.
 
 
 ---
@@ -452,6 +495,9 @@ retrieval performance. The MVP does not expose a separate learner-facing seed
 state.
 
 Users may provide alternative accepted answers for individual prompts.
+
+When creating a topic, the learner chooses whether it is one-way or two-way and
+may optionally name its two sides (for example French and English).
 
 
 ## Adding prompts to an existing topic
