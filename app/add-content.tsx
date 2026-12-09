@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { Card, createEmptyCard } from 'ts-fsrs';
@@ -36,7 +37,7 @@ export default function AddContentScreen() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
 
-  const questionInputRef = useRef<TextInput>(null);
+  const questionInputRef = useRef<TextInputInstance>(null);
 
   function createPromptId() {
     return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;

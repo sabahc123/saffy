@@ -477,3 +477,38 @@ The next major architectural milestone is replacing simple latest-result pile lo
 - Older `topic-last-results` entries may still contain memoryStateBefore/After;
   these are ignored.
 
+
+## 9 December 2026 — Expo SDK 58 upgrade
+
+### Completed
+
+- Upgraded Expo from SDK 57 (57.0.22) to SDK 58 (58.1.2):
+  - React Native 0.86.3 → 0.88.2
+  - React 19.2.3 → 19.3.0
+  - Expo packages, Expo Router and React Native libraries aligned with
+    `npx expo install --fix`.
+- Regenerated `package-lock.json`; the old lockfile pinned Expo Router 57's
+  `@expo/ui`, which blocked installation.
+- Updated `TextInput` refs in Lesson and Add Content to `TextInputInstance`
+  for React Native's strict TypeScript API.
+- Fixed type errors in the template `IconSymbol` components.
+- Updated the AGENTS.md Expo docs link to v58.
+- Fixed a navigation regression caused by Expo Router 58: tab layouts now
+  redirect away from any focused screen that is not a declared tab, so tapping a
+  topic bounced straight back to Home.
+  - Moved Topic Summary, Lesson, Results, Create Topic and Add Content from
+    `app/(tabs)/` into the root Stack (`app/`). URLs are unchanged.
+  - Lesson disables swipe-back so leaving still goes through the Quit Lesson
+    confirmation.
+  - Results "Exit Classroom" now uses `router.dismissTo('/')` to return to the
+    existing Home screen rather than stacking a new one.
+
+### Checks
+
+- `expo-doctor`: 20/20 checks passed.
+- TypeScript: 0 errors. Lint: passed.
+- iOS bundle export: succeeded.
+
+### Still to test
+
+- Running on a physical iPhone requires the SDK 58 version of Expo Go.

@@ -20,6 +20,15 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="create-topic" options={{ headerShown: false }} />
+        <Stack.Screen name="add-content" options={{ headerShown: false }} />
+        <Stack.Screen name="topic-summary" options={{ headerShown: false }} />
+        {/* No swipe-back during a lesson: leaving goes through the Quit Lesson confirmation. */}
+        <Stack.Screen
+          name="lesson"
+          options={{ headerShown: false, gestureEnabled: false }}
+        />
+        <Stack.Screen name="results" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack>
       <StatusBar style="auto" />

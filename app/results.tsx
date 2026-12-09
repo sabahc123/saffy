@@ -183,7 +183,7 @@ export default function ResultsScreen() {
 
       <Pressable
         style={styles.exitButton}
-        onPress={() => router.replace('/')}
+        onPress={() => router.dismissTo('/')}
       >
         <Text style={styles.exitButtonText}>
           Exit Classroom

@@ -10,6 +10,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { Card, createEmptyCard, fsrs, Rating } from 'ts-fsrs';
@@ -105,7 +106,7 @@ function LessonSession({
   const [lessonAnswers, setLessonAnswers] = useState<LessonAnswer[]>([]);
   const [feedback, setFeedback] = useState<LessonAnswer | null>(null);
 
-  const answerInputRef = useRef<TextInput>(null);
+  const answerInputRef = useRef<TextInputInstance>(null);
 
   function restoreFsrsCard(card?: Partial<Card>): Card {
     if (!card) {
