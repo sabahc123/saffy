@@ -552,3 +552,61 @@ The next major architectural milestone is replacing simple latest-result pile lo
 
 - Which direction Saffy recommends when both have due memories.
 - Lesson size and due-memory selection (lessons remain Full Lessons).
+
+
+## 13 December 2026 — Step-by-step topic creation (Decisions 074, 075, 078)
+
+### Completed
+
+- Recorded Decisions 076 (lesson selection) and 077 (early reviews); removed
+  the corresponding OPEN markers from the Product Spec and AGENTS.md.
+- Topic creation is now step-by-step:
+  - Create Topic: name only. Blocks names already used by a stored topic,
+    ignoring case; names are trimmed.
+  - New Topic Direction screen (`app/topic-direction.tsx`): "Test in both
+    directions?" Yes/No with a French example, optional side names and a live
+    "You'll be tested" preview if Yes, and a Continue button.
+  - Add Prompts: labels read "Question (French)" / "Answer (English)".
+- New `AlsoAcceptField` component: "Also accept" fields are collapsed behind a
+  "+ Also accept" link and show a count when alternatives exist. Used in Add
+  Prompts and Lesson Preview Edit mode.
+- Lesson Preview: Edit mode uses the same "Test in both directions?" Yes/No
+  wording and side-name fields; direction sections add "See French, type
+  English" alongside the due count.
+
+### Checks
+
+- TypeScript: 0 errors. Lint: passed. iOS bundle export: succeeded.
+
+### Follow-up after device testing (13 December 2026)
+
+- Page 2 example shows the answers in green (un magasin → a shop and
+  a shop → un magasin); the page now scrolls above the keyboard.
+- Side names reworded per Decision 079 ("Label each side (optional)").
+- "Also accept" inputs have a green outline, a persistent comma hint and a tag
+  for each alternative. Add Prompts shows "N prompts added".
+- New `app/alternative-answers.tsx` page, opened from a single "Alternative
+  correct answers" button on Lesson Preview; Edit mode no longer shows
+  alternative-answer fields. Saving re-reads stored prompts so FSRS data is
+  preserved.
+- TypeScript: 0 errors. Lint: passed. iOS bundle export: succeeded.
+
+### Second round of device feedback (15 December 2026)
+
+- Add Prompts: the whole page scrolls (including above the keyboard), Done is
+  pinned at the bottom, and the count reads "3/10 prompts" until 10, then
+  "12 prompts".
+- Lesson Preview: "All prompts" sits in a bordered box with its own scroll bar
+  (max height), so long topics scroll inside it; the page also scrolls above
+  the keyboard in Edit mode.
+- New `HomeButton` component pinned top-right on non-tab screens (Decision 080).
+  Leaving Add Prompts asks first; unfinished prompts are kept and resumed if
+  the same topic name is used again. Duplicate-name check now only blocks
+  finished topics.
+- Alternative Correct Answers warns before discarding unsaved changes on Back,
+  swipe back or Home (`usePreventRemove`).
+- TypeScript: 0 errors. Lint: passed. iOS bundle export: succeeded.
+- Labelling reworded per Decision 081: "Would you like to label your questions
+  and answers?" with mixed examples (`LABEL_EXAMPLES` in
+  `utils/topic-direction.ts`), fields behind "+ Add labels" on page 2.
+- Roadmap: Decision 082 (multiple choice; AI-recommended testing format).

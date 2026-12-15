@@ -152,11 +152,12 @@ Learners may choose:
 - 20
 - All due
 
-If more memories are due within a topic than the selected lesson size, the
-method used to select which due memories should enter the lesson is currently
-OPEN.
+If more memories are due within a topic than the selected lesson size, Saffy
+selects randomly from the due memories, giving priority to due memories that
+were left out of a previous lesson (Decision 076).
 
-Do not invent this selection algorithm.
+Early voluntary reviews are rated and passed to FSRS like any other review
+(Decision 077).
 
 
 ## 6. Learner Control

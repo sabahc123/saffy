@@ -7,6 +7,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type LessonDirection = 'forward' | 'reverse';
 
+// Shown wherever learners can label the two sides of a two-way topic.
+// Deliberately mixes language and non-language examples.
+export const LABEL_EXAMPLES =
+  'For example: French and English, Country and Capital, or Element and Symbol.';
+
 export type TopicSettings = {
   twoWay: boolean;
   questionSideName?: string;
@@ -63,6 +68,20 @@ export function getDirectionLabel(
   return direction === 'forward'
     ? `${sides.question} → ${sides.answer}`
     : `${sides.answer} → ${sides.question}`;
+}
+
+// e.g. "See French, type English", falling back to
+// "See the question, type the answer".
+export function getDirectionDescription(
+  settings: TopicSettings,
+  direction: LessonDirection
+) {
+  const question = settings.questionSideName?.trim() || 'the question';
+  const answer = settings.answerSideName?.trim() || 'the answer';
+
+  return direction === 'forward'
+    ? `See ${question}, type ${answer}`
+    : `See ${answer}, type ${question}`;
 }
 
 export function parseDirection(value: unknown): LessonDirection {

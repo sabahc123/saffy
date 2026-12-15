@@ -286,10 +286,11 @@ Actions:
 - Practise anyway
 - Come back when they're due
 
-**OPEN**
-
-Research how an early voluntary review should affect the underlying FSRS
-schedule.
+An early voluntary review is recorded like any other review: the result is
+rated (Correct → Good, Incorrect/Skipped → Again) and passed to FSRS, which
+adjusts the memory's schedule. FSRS accounts for timing itself, so a correct
+answer given early lengthens the interval less than the same answer given when
+due (Decision 077).
 
 
 ---
@@ -360,13 +361,12 @@ selected number.
 
 ## Selecting memories for a recommended lesson
 
-**OPEN**
-
 When the number of due memories within a topic exceeds the selected lesson
-size, the exact method Saffy should use to choose which due memories enter
-the lesson has not yet been finalised.
+size, Saffy selects randomly from the due memories, giving priority to due
+memories that were left out of a previous lesson (Decision 076).
 
-This must not be resolved by arbitrary implementation.
+Due memories that are not selected stay due, so they are never lost; the
+priority ensures no due memory is repeatedly passed over.
 
 
 ## Full lesson
@@ -496,8 +496,26 @@ state.
 
 Users may provide alternative accepted answers for individual prompts.
 
-When creating a topic, the learner chooses whether it is one-way or two-way and
-may optionally name its two sides (for example French and English).
+Topic creation is a step-by-step flow (Decision 078):
+
+1. Name the topic. Names of finished topics cannot be reused, ignoring case.
+   An unfinished topic with the same name is resumed (Decision 080).
+2. "Test in both directions?" Yes or No, illustrated with a French vocabulary
+   example. If Yes, the learner may optionally name each side (for example
+   French and English) and sees which directions they will be tested in.
+   A Continue button moves on.
+3. Add prompts. Two-way topics can add alternative answers for both sides;
+   one-way topics for the answer only.
+
+"Also accept" fields are collapsed by default behind a "+ Also accept" link
+under the field they belong to.
+
+For an existing topic, alternative correct answers are edited on a dedicated
+"Alternative correct answers" page opened from Lesson Preview, not inside Edit
+mode (Decision 079).
+
+Side names are optional labels only: they name the two lessons (for example
+French → English) and label fields, and do not affect testing or marking.
 
 
 ## Adding prompts to an existing topic

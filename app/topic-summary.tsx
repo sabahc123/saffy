@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Pressable,
     ScrollView,
+    type ScrollViewInstance,
     StyleSheet,
     Text,
     TextInput,
@@ -12,7 +13,10 @@ import {
 import { Card, createEmptyCard } from 'ts-fsrs';
 
 import { isMemoryDue } from '@/utils/memory-scheduling';
+import { HomeButton } from '@/components/home-button';
 import {
+    LABEL_EXAMPLES,
+    getDirectionDescription,
     getDirectionLabel,
     getSideNames,
     loadTopicSettings,
@@ -75,13 +79,6 @@ function createLessonSessionId() {
   return `lesson-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function parseAlternatives(text: string) {
-  return text
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
 export default function TopicSummaryScreen() {
   const { topicName, items } = useLocalSearchParams();
   const router = useRouter();
@@ -104,18 +101,8 @@ export default function TopicSummaryScreen() {
     twoWay: false,
   });
 
-  const [acceptedAnswersText, setAcceptedAnswersText] = useState<string[]>(
-    initialPrompts.map((prompt) =>
-      (prompt.acceptedAnswers ?? []).join(', ')
-    )
-  );
-  const [questionAcceptedText, setQuestionAcceptedText] = useState<string[]>(
-    initialPrompts.map((prompt) =>
-      (prompt.questionAcceptedAnswers ?? []).join(', ')
-    )
-  );
-
   const isEditingRef = useRef(false);
+  const promptListRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     isEditingRef.current = isEditing;
@@ -155,16 +142,6 @@ export default function TopicSummaryScreen() {
           );
 
           setPrompts(loadedPrompts);
-          setAcceptedAnswersText(
-            loadedPrompts.map((prompt) =>
-              (prompt.acceptedAnswers ?? []).join(', ')
-            )
-          );
-          setQuestionAcceptedText(
-            loadedPrompts.map((prompt) =>
-              (prompt.questionAcceptedAnswers ?? []).join(', ')
-            )
-          );
         }
       }
 
@@ -219,24 +196,6 @@ export default function TopicSummaryScreen() {
     setPrompts(updatedPrompts);
   }
 
-  function updateAlternativesText(
-    side: 'answer' | 'question',
-    index: number,
-    value: string
-  ) {
-    const source =
-      side === 'answer' ? acceptedAnswersText : questionAcceptedText;
-    const updatedText = [...source];
-
-    updatedText[index] = value;
-
-    if (side === 'answer') {
-      setAcceptedAnswersText(updatedText);
-    } else {
-      setQuestionAcceptedText(updatedText);
-    }
-  }
-
   function startEditing() {
     setDraftSettings(settings);
     setPromptsOpen(true);
@@ -246,14 +205,11 @@ export default function TopicSummaryScreen() {
   async function saveChanges() {
     const twoWay = draftSettings.twoWay;
 
-    const updatedPrompts = prompts.map((prompt, index) => ({
+    // Alternative answers are edited on their own page and kept as they are.
+    const updatedPrompts = prompts.map((prompt) => ({
       ...prompt,
       question: prompt.question.trim(),
       answer: prompt.answer.trim(),
-      acceptedAnswers: parseAlternatives(acceptedAnswersText[index] ?? ''),
-      questionAcceptedAnswers: twoWay
-        ? parseAlternatives(questionAcceptedText[index] ?? '')
-        : prompt.questionAcceptedAnswers,
       memoryState: prompt.memoryState ?? 'seeded',
       // Turning two-way on creates reverse cards (due now) where missing.
       // Turning it off keeps existing reverse cards and their history.
@@ -305,10 +261,12 @@ export default function TopicSummaryScreen() {
 
   return (
     <View style={styles.container}>
+      <HomeButton />
       <ScrollView
         style={styles.mainScroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         <Text style={styles.title}>Lesson Preview</Text>
 
@@ -345,28 +303,11 @@ export default function TopicSummaryScreen() {
 
           {isEditing && (
             <View style={styles.settingsPanel}>
-              <Text style={styles.settingsLabel}>Test this topic</Text>
+              <Text style={styles.settingsLabel}>
+                Test in both directions?
+              </Text>
 
               <View style={styles.choiceRow}>
-                <Pressable
-                  style={[
-                    styles.choice,
-                    !draftSettings.twoWay && styles.choiceSelected,
-                  ]}
-                  onPress={() =>
-                    setDraftSettings({ ...draftSettings, twoWay: false })
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.choiceText,
-                      !draftSettings.twoWay && styles.choiceTextSelected,
-                    ]}
-                  >
-                    One way
-                  </Text>
-                </Pressable>
-
                 <Pressable
                   style={[
                     styles.choice,
@@ -382,36 +323,75 @@ export default function TopicSummaryScreen() {
                       draftSettings.twoWay && styles.choiceTextSelected,
                     ]}
                   >
-                    Both ways
+                    Yes
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={[
+                    styles.choice,
+                    !draftSettings.twoWay && styles.choiceSelected,
+                  ]}
+                  onPress={() =>
+                    setDraftSettings({ ...draftSettings, twoWay: false })
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.choiceText,
+                      !draftSettings.twoWay && styles.choiceTextSelected,
+                    ]}
+                  >
+                    No
                   </Text>
                 </Pressable>
               </View>
 
               {draftSettings.twoWay && (
-                <View style={styles.sideRow}>
-                  <TextInput
-                    style={[styles.inputCell, styles.sideInput]}
-                    value={draftSettings.questionSideName ?? ''}
-                    onChangeText={(value) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        questionSideName: value,
-                      })
-                    }
-                    placeholder="Question side name"
-                  />
-                  <TextInput
-                    style={[styles.inputCell, styles.sideInput]}
-                    value={draftSettings.answerSideName ?? ''}
-                    onChangeText={(value) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        answerSideName: value,
-                      })
-                    }
-                    placeholder="Answer side name"
-                  />
-                </View>
+                <>
+                  <Text style={styles.sideLabel}>
+                    Would you like to label your questions and answers?
+                  </Text>
+                  <Text style={styles.sideHint}>{LABEL_EXAMPLES}</Text>
+
+                  <View style={styles.sideRow}>
+                    <View style={styles.sideField}>
+                      <Text style={styles.sideHint}>Label 1</Text>
+                      <TextInput
+                        style={styles.inputCell}
+                        value={draftSettings.questionSideName ?? ''}
+                        onChangeText={(value) =>
+                          setDraftSettings({
+                            ...draftSettings,
+                            questionSideName: value,
+                          })
+                        }
+                        placeholder="e.g. French"
+                      />
+                    </View>
+
+                    <View style={styles.sideField}>
+                      <Text style={styles.sideHint}>Label 2</Text>
+                      <TextInput
+                        style={styles.inputCell}
+                        value={draftSettings.answerSideName ?? ''}
+                        onChangeText={(value) =>
+                          setDraftSettings({
+                            ...draftSettings,
+                            answerSideName: value,
+                          })
+                        }
+                        placeholder="e.g. English"
+                      />
+                    </View>
+                  </View>
+
+                  <Text style={styles.sideHint}>
+                    You&apos;ll be tested:{' '}
+                    {getDirectionLabel(draftSettings, 'forward')} and{' '}
+                    {getDirectionLabel(draftSettings, 'reverse')}
+                  </Text>
+                </>
               )}
             </View>
           )}
@@ -438,105 +418,107 @@ export default function TopicSummaryScreen() {
                 </Text>
               </View>
 
-              {prompts.map((prompt, index) => (
-                <View key={index} style={styles.tableRow}>
-                  {isEditing ? (
-                    <>
-                      <View style={styles.questionColumn}>
-                        <TextInput
-                          style={styles.inputCell}
-                          value={prompt.question}
-                          onChangeText={(value) =>
-                            updatePrompt(index, 'question', value)
-                          }
-                          autoCorrect={false}
-                          autoCapitalize="none"
-                        />
-
-                        {draftSettings.twoWay && (
+              <ScrollView
+                ref={promptListRef}
+                style={styles.promptListScroll}
+                nestedScrollEnabled
+                persistentScrollbar
+                showsVerticalScrollIndicator
+                keyboardShouldPersistTaps="handled"
+                onContentSizeChange={() =>
+                  promptListRef.current?.flashScrollIndicators()
+                }
+              >
+                {prompts.map((prompt, index) => (
+                  <View key={index} style={styles.tableRow}>
+                    {isEditing ? (
+                      <>
+                        <View style={styles.questionColumn}>
                           <TextInput
-                            style={[
-                              styles.inputCell,
-                              styles.acceptedAnswersInput,
-                            ]}
-                            value={questionAcceptedText[index] ?? ''}
+                            style={styles.inputCell}
+                            value={prompt.question}
                             onChangeText={(value) =>
-                              updateAlternativesText('question', index, value)
+                              updatePrompt(index, 'question', value)
                             }
-                            placeholder="Also accept..."
                             autoCorrect={false}
                             autoCapitalize="none"
                           />
-                        )}
-                      </View>
 
-                      <View style={styles.answerColumn}>
-                        <TextInput
-                          style={styles.inputCell}
-                          value={prompt.answer}
-                          onChangeText={(value) =>
-                            updatePrompt(index, 'answer', value)
-                          }
-                          autoCorrect={false}
-                          autoCapitalize="none"
-                        />
+                        </View>
 
-                        <TextInput
-                          style={[
-                            styles.inputCell,
-                            styles.acceptedAnswersInput,
-                          ]}
-                          value={acceptedAnswersText[index] ?? ''}
-                          onChangeText={(value) =>
-                            updateAlternativesText('answer', index, value)
-                          }
-                          placeholder="Also accept..."
-                          autoCorrect={false}
-                          autoCapitalize="none"
-                        />
-                      </View>
-                    </>
-                  ) : (
-                    <>
-                      <View style={styles.questionColumn}>
-                        <Text style={styles.cell}>
-                          {index + 1}. {prompt.question}
-                        </Text>
+                        <View style={styles.answerColumn}>
+                          <TextInput
+                            style={styles.inputCell}
+                            value={prompt.answer}
+                            onChangeText={(value) =>
+                              updatePrompt(index, 'answer', value)
+                            }
+                            autoCorrect={false}
+                            autoCapitalize="none"
+                          />
 
-                        {settings.twoWay &&
-                          (prompt.questionAcceptedAnswers?.length ?? 0) > 0 && (
-                            <Text style={styles.acceptedAnswers}>
-                              Also accept:{' '}
-                              {prompt.questionAcceptedAnswers?.join(', ')}
-                            </Text>
-                          )}
-                      </View>
+                        </View>
+                      </>
+                    ) : (
+                      <>
+                        <View style={styles.questionColumn}>
+                          <Text style={styles.cell}>
+                            {index + 1}. {prompt.question}
+                          </Text>
 
-                      <View style={styles.answerColumn}>
-                        <Text style={styles.cell}>{prompt.answer}</Text>
+                          {settings.twoWay &&
+                            (prompt.questionAcceptedAnswers?.length ?? 0) > 0 && (
+                              <Text style={styles.acceptedAnswers}>
+                                Also accept:{' '}
+                                {prompt.questionAcceptedAnswers?.join(', ')}
+                              </Text>
+                            )}
+                        </View>
 
-                        {prompt.acceptedAnswers &&
-                          prompt.acceptedAnswers.length > 0 && (
-                            <Text style={styles.acceptedAnswers}>
-                              Also accept: {prompt.acceptedAnswers.join(', ')}
-                            </Text>
-                          )}
-                      </View>
-                    </>
-                  )}
-                </View>
-              ))}
+                        <View style={styles.answerColumn}>
+                          <Text style={styles.cell}>{prompt.answer}</Text>
+
+                          {prompt.acceptedAnswers &&
+                            prompt.acceptedAnswers.length > 0 && (
+                              <Text style={styles.acceptedAnswers}>
+                                Also accept: {prompt.acceptedAnswers.join(', ')}
+                              </Text>
+                            )}
+                        </View>
+                      </>
+                    )}
+                  </View>
+                ))}
+              </ScrollView>
             </View>
           )}
 
-          <Pressable
-            style={styles.editButton}
-            onPress={isEditing ? saveChanges : startEditing}
-          >
-            <Text style={styles.editButtonText}>
-              {isEditing ? 'Save Changes' : 'Edit'}
-            </Text>
-          </Pressable>
+          <View style={styles.editRow}>
+            <Pressable
+              style={styles.editButton}
+              onPress={isEditing ? saveChanges : startEditing}
+            >
+              <Text style={styles.editButtonText}>
+                {isEditing ? 'Save Changes' : 'Edit'}
+              </Text>
+            </Pressable>
+
+            {!isEditing && (
+              <Pressable
+                style={styles.alternativesButton}
+                onPress={() =>
+                  router.push({
+                    pathname: '/alternative-answers',
+                    params: { topicName },
+                  })
+                }
+              >
+                <Text style={styles.alternativesButtonText}>
+                  Alternative correct answers
+                </Text>
+              </Pressable>
+            )}
+          </View>
         </View>
 
         {settings.twoWay ? (
@@ -546,6 +528,7 @@ export default function TopicSummaryScreen() {
                 {getDirectionLabel(settings, direction)}
               </Text>
               <Text style={styles.directionDue}>
+                {getDirectionDescription(settings, direction)} ·{' '}
                 {countDue(direction)} due
               </Text>
 
@@ -623,9 +606,21 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
 
-  sideInput: {
+  sideLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 14,
+  },
+
+  sideField: {
     flex: 1,
-    width: undefined,
+  },
+
+  sideHint: {
+    fontSize: 13,
+    color: '#666666',
+    marginTop: 8,
+    marginBottom: 4,
   },
 
   directionSection: {
@@ -707,8 +702,18 @@ const styles = StyleSheet.create({
   },
 
   promptListContainer: {
-    paddingBottom: 8,
-    paddingTop: 8,
+    marginTop: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+  },
+
+  // A fixed-height box so long topics (e.g. 100 prompts) scroll inside it.
+  promptListScroll: {
+    maxHeight: 380,
   },
 
   tableHeader: {
@@ -744,10 +749,6 @@ const styles = StyleSheet.create({
     padding: 8,
   },
 
-  acceptedAnswersInput: {
-    marginTop: 6,
-  },
-
   acceptedAnswers: {
     fontSize: 12,
     color: '#777777',
@@ -763,14 +764,35 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  editRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 8,
+    marginBottom: 20,
+  },
+
+  alternativesButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#1E8E3E',
+  },
+
+  alternativesButtonText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#1E8E3E',
+  },
+
   editButton: {
     alignSelf: 'flex-start',
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 8,
     backgroundColor: '#E5E5E5',
-    marginTop: 8,
-    marginBottom: 20,
   },
 
   editButtonText: {

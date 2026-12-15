@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { Card, createEmptyCard } from 'ts-fsrs';
 
+import { AlsoAcceptField } from '@/components/also-accept-field';
+import { HomeButton } from '@/components/home-button';
 import {
   getSideNames,
   loadTopicSettings,
@@ -36,6 +38,12 @@ type Prompt = {
   reverseFsrsCard?: Card;
 };
 
+const LEAVE_CREATION_CONFIRM = {
+  title: 'Leave without finishing?',
+  message:
+    'This topic won’t appear on Home until you tap Done. Your prompts are kept: create a topic with the same name to carry on.',
+};
+
 function parseAlternatives(text: string) {
   return text
     .split(',')
@@ -51,6 +59,8 @@ export default function AddContentScreen() {
   const [answer, setAnswer] = useState('');
   const [acceptedAnswersText, setAcceptedAnswersText] = useState('');
   const [questionAcceptedText, setQuestionAcceptedText] = useState('');
+  // Changing this collapses the "Also accept" fields for the next prompt.
+  const [formKey, setFormKey] = useState(0);
   const [settings, setSettings] = useState<TopicSettings>({ twoWay: false });
   const [items, setItems] = useState<Prompt[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -124,6 +134,7 @@ export default function AddContentScreen() {
     setAnswer('');
     setAcceptedAnswersText('');
     setQuestionAcceptedText('');
+    setFormKey((current) => current + 1);
 
     questionInputRef.current?.focus();
   }
@@ -140,6 +151,7 @@ export default function AddContentScreen() {
       item.questionAcceptedAnswers?.join(', ') ?? ''
     );
     setEditingIndex(index);
+    setFormKey((current) => current + 1);
 
     questionInputRef.current?.focus();
   }
@@ -243,9 +255,14 @@ export default function AddContentScreen() {
     saveItems();
   }, [items, topicName, hasLoaded]);
 
-  const sides = getSideNames(settings);
-  const questionLabel = sides.question;
-  const answerLabel = sides.answer;
+  // e.g. "Question (French)", or just "Question" when sides are unnamed.
+  const questionLabel = settings.questionSideName
+    ? `Question (${settings.questionSideName})`
+    : 'Question';
+  const answerLabel = settings.answerSideName
+    ? `Answer (${settings.answerSideName})`
+    : 'Answer';
+  const questionSideName = getSideNames(settings).question;
 
   // Home lists topics from 'saved-topics'; add this one if it is not there yet.
   async function finishTopic() {
@@ -277,133 +294,128 @@ export default function AddContentScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Add content</Text>
+      <HomeButton confirm={LEAVE_CREATION_CONFIRM} />
 
-      <Text style={styles.topicName}>{topicName}</Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
+      >
+        <Text style={styles.title}>Add prompts</Text>
 
-      <Text style={styles.helperText}>
-        Enter at least 10 prompts to create your topic.
-      </Text>
+        <Text style={styles.topicName}>{topicName}</Text>
 
-      <Text style={styles.label}>{questionLabel}</Text>
+        <Text style={styles.helperText}>
+          Add at least 10 prompts to create your topic.
+          {settings.twoWay && ' Saffy will test each one in both directions.'}
+        </Text>
 
-      <TextInput
-        ref={questionInputRef}
-        style={styles.input}
-        placeholder="e.g. Le livre"
-        value={question}
-        onChangeText={setQuestion}
-        autoCorrect={false}
-        autoCapitalize="none"
-      />
+        <Text style={styles.label}>{questionLabel}</Text>
 
-      <Text style={styles.label}>{answerLabel}</Text>
+        <TextInput
+          ref={questionInputRef}
+          style={styles.input}
+          placeholder="e.g. un magasin"
+          value={question}
+          onChangeText={setQuestion}
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
 
-      <TextInput
-        style={styles.input}
-        placeholder="e.g. Book"
-        value={answer}
-        onChangeText={setAnswer}
-        autoCorrect={false}
-        autoCapitalize="none"
-      />
-
-      <Text style={styles.label}>
-        {settings.twoWay
-          ? `Also accept for ${answerLabel} (optional)`
-          : 'Also accept (optional)'}
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="e.g. novel, a book"
-        value={acceptedAnswersText}
-        onChangeText={setAcceptedAnswersText}
-        autoCorrect={false}
-        autoCapitalize="none"
-      />
-
-      {settings.twoWay && (
-        <>
-          <Text style={styles.label}>
-            Also accept for {questionLabel} (optional)
-          </Text>
-
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. livre"
+        {settings.twoWay && (
+          <AlsoAcceptField
+            key={`question-${formKey}`}
             value={questionAcceptedText}
             onChangeText={setQuestionAcceptedText}
-            autoCorrect={false}
-            autoCapitalize="none"
           />
-        </>
-      )}
+        )}
 
-      <Text style={styles.acceptedAnswersHint}>
-        Separate alternative answers with commas.
-      </Text>
+        <Text style={styles.label}>{answerLabel}</Text>
 
-      <Pressable style={styles.addButton} onPress={addItem}>
-        <Text style={styles.addButtonText}>
-          {editingIndex !== null ? 'Update' : 'Add'}
+        <TextInput
+          style={styles.input}
+          placeholder="e.g. a shop"
+          value={answer}
+          onChangeText={setAnswer}
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
+
+        <AlsoAcceptField
+          key={`answer-${formKey}`}
+          value={acceptedAnswersText}
+          onChangeText={setAcceptedAnswersText}
+        />
+
+        <Pressable style={styles.addButton} onPress={addItem}>
+          <Text style={styles.addButtonText}>
+            {editingIndex !== null ? 'Update' : 'Add'}
+          </Text>
+        </Pressable>
+
+        <Text style={styles.listTitle}>
+          {items.length < 10
+            ? `${items.length}/10 prompts`
+            : `${items.length} prompts`}
         </Text>
-      </Pressable>
 
-      <Text style={styles.listTitle}>Prompts added</Text>
-
-      <ScrollView style={styles.list}>
-        {items.map((item, index) => (
-          <View key={item.id} style={styles.item}>
-            <View style={styles.itemText}>
-              <Text style={styles.itemQuestion}>
-                {index + 1}. {item.question}
-              </Text>
-
-              <Text style={styles.itemAnswer}>
-                {item.answer}
-              </Text>
-
-              {item.acceptedAnswers.length > 0 && (
-                <Text style={styles.itemAcceptedAnswers}>
-                  Also accept: {item.acceptedAnswers.join(', ')}
+        <View style={styles.list}>
+          {items.map((item, index) => (
+            <View key={item.id} style={styles.item}>
+              <View style={styles.itemText}>
+                <Text style={styles.itemQuestion}>
+                  {index + 1}. {item.question}
                 </Text>
-              )}
 
-              {settings.twoWay &&
-                (item.questionAcceptedAnswers?.length ?? 0) > 0 && (
+                <Text style={styles.itemAnswer}>
+                  {item.answer}
+                </Text>
+
+                {item.acceptedAnswers.length > 0 && (
                   <Text style={styles.itemAcceptedAnswers}>
-                    Also accept for {questionLabel}:{' '}
-                    {item.questionAcceptedAnswers?.join(', ')}
+                    Also accept: {item.acceptedAnswers.join(', ')}
                   </Text>
                 )}
-            </View>
 
-            <Pressable onPress={() => editItem(index)}>
-              <Text style={styles.editButton}>Edit</Text>
-            </Pressable>
-          </View>
-        ))}
+                {settings.twoWay &&
+                  (item.questionAcceptedAnswers?.length ?? 0) > 0 && (
+                    <Text style={styles.itemAcceptedAnswers}>
+                      Also accept for {questionSideName}:{' '}
+                      {item.questionAcceptedAnswers?.join(', ')}
+                    </Text>
+                  )}
+              </View>
+
+              <Pressable onPress={() => editItem(index)}>
+                <Text style={styles.editButton}>Edit</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
       </ScrollView>
 
-      <Pressable
-        style={[
-          styles.doneButton,
-          items.length < 10 && styles.doneButtonDisabled,
-        ]}
-        disabled={items.length < 10}
-        onPress={finishTopic}
-      >
-        <Text
+      <View style={styles.footer}>
+        <Pressable
           style={[
-            styles.doneButtonText,
-            items.length < 10 &&
-              styles.doneButtonTextDisabled,
+            styles.doneButton,
+            items.length < 10 && styles.doneButtonDisabled,
           ]}
+          disabled={items.length < 10}
+          onPress={finishTopic}
         >
-          Done
-        </Text>
-      </Pressable>
+          <Text
+            style={[
+              styles.doneButtonText,
+              items.length < 10 &&
+                styles.doneButtonTextDisabled,
+            ]}
+          >
+            Done
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -411,8 +423,21 @@ export default function AddContentScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 24,
     backgroundColor: '#FFFFFF',
+  },
+
+  scroll: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    padding: 24,
+    paddingBottom: 12,
+  },
+
+  footer: {
+    paddingHorizontal: 24,
+    paddingBottom: 34,
   },
 
   title: {
@@ -450,13 +475,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
 
-  acceptedAnswersHint: {
-    fontSize: 13,
-    color: '#777777',
-    marginTop: -8,
-    marginBottom: 16,
-  },
-
   addButton: {
     width: '100%',
     padding: 16,
@@ -479,9 +497,7 @@ const styles = StyleSheet.create({
   },
 
   list: {
-    flex: 1,
     marginTop: 12,
-    marginBottom: 12,
   },
 
   item: {
