@@ -103,6 +103,9 @@ Current high-level principles include:
 - Correct recall currently maps to FSRS Good.
 - Incorrect and skipped recall currently map to FSRS Again.
 - Short-term FSRS learning/relearning is disabled for the MVP.
+- FSRS target retention is 95% and the maximum interval is 180 days
+  (Decision 088).
+- In two-way topics each direction has its own FSRS card (Decision 069).
 - Incorrect memories are not automatically repeated within the same lesson.
 - A correct answer does not remove a memory from future learning.
 - A memory's FSRS learning history must never be erased or reset.

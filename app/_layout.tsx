@@ -5,9 +5,11 @@ import {
 } from 'expo-router/react-navigation';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { capExistingDueDates } from '@/utils/memory-scheduling';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -15,6 +17,11 @@ export const unstable_settings = {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+
+  // One-off: apply Decision 088's 6-month cap to already-scheduled due dates.
+  useEffect(() => {
+    capExistingDueDates();
+  }, []);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>

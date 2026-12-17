@@ -156,6 +156,17 @@ experience.
 The learner should not need to understand or manage FSRS.
 
 
+## FSRS settings
+
+For the MVP (Decision 088):
+
+- Target retention: 95%. Each review is scheduled for when FSRS estimates a
+  95% chance the learner still remembers the answer.
+- Maximum interval: 6 months (180 days).
+
+Changing these settings must not erase or reset any memory's learning history.
+
+
 ## Answer mapping
 
 For the current MVP:
@@ -286,6 +297,11 @@ Actions:
 - Practise anyway
 - Come back when they're due
 
+This message appears when nothing is due and the learner taps Start lesson.
+The section shows "Nothing due" and when the next review is. Practise anyway
+tests the memories due soonest, up to the selected size. Full Lessons never
+show this message (Decision 087).
+
 An early voluntary review is recorded like any other review: the result is
 rated (Correct → Good, Incorrect/Skipped → Again) and passed to FSRS, which
 adjusts the memory's schedule. FSRS accounts for timing itself, so a correct
@@ -354,9 +370,16 @@ The learner should also be able to choose:
 - 20
 - All due
 
-If fewer memories are due within the selected topic than the selected lesson
-size, Saffy should use the available due memories rather than requiring the
-selected number.
+The lesson size always starts at 10 (Decision 084).
+
+On Lesson Preview, each direction section (or the single section of a one-way
+topic) shows the due count, the lesson size choice and a main "Start lesson"
+button. "Full lesson" is a smaller secondary option (Decision 083).
+
+If fewer memories are due than the selected size (5–20), the lesson is topped
+up with the memories due soonest. "All due" never tops up. The start button
+shows counts only, e.g. "Start lesson · 4 due + 6 more", never which prompts
+are included (Decision 085).
 
 
 ## Selecting memories for a recommended lesson
@@ -367,6 +390,11 @@ memories that were left out of a previous lesson (Decision 076).
 
 Due memories that are not selected stay due, so they are never lost; the
 priority ensures no due memory is repeatedly passed over.
+
+A "left out" flag is kept per topic and direction. It clears once the memory
+is tested in any lesson, including a Full Lesson. If the learner quits
+part-way, selected memories they did not reach also count as left out
+(Decision 086).
 
 
 ## Full lesson

@@ -13,8 +13,9 @@ import {
   type TextInputInstance,
   View,
 } from 'react-native';
-import { Card, createEmptyCard, fsrs, Rating } from 'ts-fsrs';
+import { Card, createEmptyCard, Rating } from 'ts-fsrs';
 
+import { scheduler } from '@/utils/memory-scheduling';
 import {
   parseDirection,
   type LessonDirection,
@@ -69,10 +70,6 @@ type LessonAnswer = {
   skipped: boolean;
   isCorrect: boolean;
 };
-
-const scheduler = fsrs({
-  enable_short_term: false,
-});
 
 export default function LessonScreen() {
   const { topicName, items, lessonSessionId, direction, directionLabel } =

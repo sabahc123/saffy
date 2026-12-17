@@ -610,3 +610,30 @@ The next major architectural milestone is replacing simple latest-result pile lo
   and answers?" with mixed examples (`LABEL_EXAMPLES` in
   `utils/topic-direction.ts`), fields behind "+ Add labels" on page 2.
 - Roadmap: Decision 082 (multiple choice; AI-recommended testing format).
+
+
+## 17 December 2026 — FSRS settings (Decision 088)
+
+### Completed
+
+- Recorded Decisions 083–088 (due-memory lessons and FSRS settings) and
+  updated the Product Spec and AGENTS.md.
+- FSRS scheduler moved to `utils/memory-scheduling.ts` as a single shared
+  `scheduler`: `request_retention` 0.95 (was default 0.9) and
+  `maximum_interval` 180 days (was default 36500); short-term steps still
+  disabled.
+- One-off `capExistingDueDates()` runs on app start: any stored due date
+  (forward or reverse card) more than 180 days away is moved to 180 days from
+  now. Only `due` changes; stability, difficulty, reps, lapses and last review
+  are kept. A storage flag (`migration-088-due-date-cap`) stops it re-running.
+
+### Checks
+
+- Migration tested against a simulated store: far-off dates capped, other
+  FSRS fields preserved, nearby dates and other topics untouched, second run
+  skipped. Scheduler confirmed at 0.95 / 180.
+- TypeScript: 0 errors. Lint: passed. iOS bundle export: succeeded.
+
+### Not yet built
+
+- Due-memory lessons (Decisions 083–087).
