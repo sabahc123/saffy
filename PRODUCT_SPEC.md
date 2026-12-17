@@ -553,12 +553,32 @@ Adding new prompts to an existing topic is intended product behaviour.
 **IMPLEMENTATION STATUS:** Not yet built.
 
 
-## Content upload / AI extraction
+## Importing a structured list
 
-The ability to upload learning material and have Saffy automatically create
-prompts is a potential future feature.
+In the MVP, learners can create a topic from an existing list of
+question-and-answer pairs instead of typing each prompt (Decision 090):
 
-**MVP STATUS: OPEN unless subsequently decided in the Decision Log.**
+- Paste a list, choosing what separates question from answer (for example
+  dash, tab, comma or new line).
+- Upload a file (.docx, .csv or .txt), where each line or two-column table row
+  is one prompt.
+
+Saffy shows every parsed prompt for the learner to check and correct before
+saving. The topic then follows the normal creation steps (name, testing in
+both directions, alternative answers). Imported prompts are new memories and
+are due immediately; due-memory lessons spread them out by lesson size.
+
+No AI is involved: Saffy only splits the learner's own pairs.
+
+**IMPLEMENTATION STATUS:** Not yet built.
+
+
+## AI extraction from unstructured material
+
+Uploading unstructured material (for example lecture notes) and having AI
+decide the questions and answers remains post-MVP (Decisions 015, 090). It
+would require a server, has a per-use cost, and needs careful review of
+AI-generated prompts.
 
 
 ---
