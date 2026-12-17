@@ -56,7 +56,7 @@ export default function AlternativeAnswersScreen() {
     ({ repeat }) => {
       Alert.alert(
         'Discard changes?',
-        'Your alternative answers haven’t been saved.',
+        'Your changes haven’t been saved.',
         [
           { text: 'Keep Editing', style: 'cancel' },
           {
@@ -134,8 +134,8 @@ export default function AlternativeAnswersScreen() {
 
   return (
     <View style={styles.container}>
-      <HomeButton />
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
@@ -146,7 +146,7 @@ export default function AlternativeAnswersScreen() {
         </Pressable>
 
         <Text style={styles.topicName}>{topicName}</Text>
-        <Text style={styles.title}>Alternative correct answers</Text>
+        <Text style={styles.title}>Also accept</Text>
 
         <Text style={styles.intro}>
           Add other answers Saffy should mark as correct. Separate each one
@@ -190,6 +190,7 @@ export default function AlternativeAnswersScreen() {
           <Text style={styles.saveButtonText}>Save</Text>
         </Pressable>
       </ScrollView>
+      <HomeButton />
     </View>
   );
 }
@@ -198,6 +199,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+  },
+
+  scroll: {
+    flex: 1,
   },
 
   content: {

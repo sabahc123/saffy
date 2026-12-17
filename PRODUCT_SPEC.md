@@ -539,8 +539,8 @@ Topic creation is a step-by-step flow (Decision 078):
 under the field they belong to.
 
 For an existing topic, alternative correct answers are edited on a dedicated
-"Alternative correct answers" page opened from Lesson Preview, not inside Edit
-mode (Decision 079).
+"Also accept" page opened from Lesson Preview, not inside Edit mode
+(Decisions 079, 089).
 
 Side names are optional labels only: they name the two lessons (for example
 French → English) and label fields, and do not affect testing or marking.

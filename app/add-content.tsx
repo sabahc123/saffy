@@ -294,7 +294,6 @@ export default function AddContentScreen() {
 
   return (
     <View style={styles.container}>
-      <HomeButton confirm={LEAVE_CREATION_CONFIRM} />
 
       <ScrollView
         style={styles.scroll}
@@ -416,6 +415,7 @@ export default function AddContentScreen() {
           </Text>
         </Pressable>
       </View>
+      <HomeButton confirm={LEAVE_CREATION_CONFIRM} />
     </View>
   );
 }
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
 
   footer: {
     paddingHorizontal: 24,
-    paddingBottom: 34,
+    paddingBottom: 12,
   },
 
   title: {

@@ -1,9 +1,13 @@
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Colors } from '@/constants/theme';
 
-// Always-visible Home button, pinned to the top-right of a screen.
+// Home button: a large house icon centred in a bar at the bottom of the screen
+// (Decision 089).
 // Pass `confirm` to ask before leaving (e.g. part-way through creating a topic).
 export function HomeButton({
   confirm,
@@ -11,6 +15,7 @@ export function HomeButton({
   confirm?: { title: string; message: string };
 }) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   function goHome() {
     router.dismissTo('/');
@@ -29,30 +34,41 @@ export function HomeButton({
   }
 
   return (
-    <Pressable style={styles.button} onPress={onPress} hitSlop={10}>
-      <IconSymbol name="house.fill" size={18} color="#000000" />
-      <Text style={styles.text}>Home</Text>
-    </Pressable>
+    <View style={[styles.bar, { paddingBottom: insets.bottom }]}>
+      <Pressable
+        style={styles.slot}
+        onPressIn={() => {
+          // Same soft tap as the dashboard's tab bar (see HapticTab).
+          if (process.env.EXPO_OS === 'ios') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          }
+        }}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel="Home"
+      >
+        <IconSymbol
+          name="house.fill"
+          size={40}
+          color={Colors.light.tabIconDefault}
+        />
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    position: 'absolute',
-    top: 52,
-    right: 20,
-    zIndex: 10,
-    flexDirection: 'row',
+  bar: {
     alignItems: 'center',
-    gap: 5,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    backgroundColor: '#F1F1F1',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#D0D0D0',
+    backgroundColor: '#FFFFFF',
   },
 
-  text: {
-    fontSize: 15,
-    fontWeight: '500',
+  slot: {
+    height: 60,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

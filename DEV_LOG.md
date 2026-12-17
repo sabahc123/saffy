@@ -637,3 +637,13 @@ The next major architectural milestone is replacing simple latest-result pile lo
 ### Not yet built
 
 - Due-memory lessons (Decisions 083–087).
+
+
+## 17 December 2026 — Home bar and "Also accept" naming (Decision 089)
+
+- `HomeButton` is now an icon-only bottom bar: a large house icon (size 40) centred in the bar, with the same light haptic tap as the tab bar, safe-area aware, placed at the
+  bottom of Create Topic, Test in Both Directions, Add Prompts, Lesson Preview
+  and Also Accept.
+- "Alternative correct answers" renamed "Also accept" (Lesson Preview button
+  and page title).
+- TypeScript: 0 errors. Lint: passed. iOS bundle export: succeeded.

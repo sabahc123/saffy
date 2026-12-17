@@ -50,9 +50,8 @@ export default function CreateTopicScreen() {
   }
 
   return (
-
+    <View style={styles.screen}>
     <View style={styles.container}>
-      <HomeButton />
         <Pressable onPress={() => router.back()}>
         <Text style={styles.backButton}>← Back</Text>
         </Pressable>
@@ -84,14 +83,20 @@ export default function CreateTopicScreen() {
         <Text style={styles.createButtonText}>Start</Text>
       </Pressable>
     </View>
+    <HomeButton />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+
   container: {
     flex: 1,
     padding: 24,
-    backgroundColor: '#FFFFFF',
   },
 
   backButton: {

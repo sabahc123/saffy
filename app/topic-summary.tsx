@@ -261,7 +261,6 @@ export default function TopicSummaryScreen() {
 
   return (
     <View style={styles.container}>
-      <HomeButton />
       <ScrollView
         style={styles.mainScroll}
         showsVerticalScrollIndicator={false}
@@ -514,7 +513,7 @@ export default function TopicSummaryScreen() {
                 }
               >
                 <Text style={styles.alternativesButtonText}>
-                  Alternative correct answers
+                  Also accept
                 </Text>
               </Pressable>
             )}
@@ -556,6 +555,7 @@ export default function TopicSummaryScreen() {
 
         <View style={styles.bottomSpacing} />
       </ScrollView>
+      <HomeButton />
     </View>
   );
 }

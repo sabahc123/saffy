@@ -48,8 +48,8 @@ export default function TopicDirectionScreen() {
 
   return (
     <View style={styles.container}>
-      <HomeButton />
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
@@ -160,6 +160,7 @@ export default function TopicDirectionScreen() {
           <Text style={styles.continueButtonText}>Continue</Text>
         </Pressable>
       </ScrollView>
+      <HomeButton />
     </View>
   );
 }
@@ -168,6 +169,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+  },
+
+  scroll: {
+    flex: 1,
   },
 
   content: {
